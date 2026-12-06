@@ -638,6 +638,35 @@ public class Adapter {
     }
 }
 ------------------------------------------------------------------
+//Adapter//
+interface MediaPlayer {
+ void play(String type, String file);
+}
+class AdvancedMediaPlayer {
+ void playMp4(String file) {
+ System.out.println("Playing MP4: " + file);
+ }
+ void playVlc(String file) {
+ System.out.println("Playing VLC: " + file);
+ }
+}
+class MediaAdapter implements MediaPlayer {
+ AdvancedMediaPlayer player = new AdvancedMediaPlayer();
+ public void play(String type, String file) {
+ if (type.equals("mp4"))
+ player.playMp4(file);
+ else if (type.equals("vlc"))
+ player.playVlc(file);
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ MediaPlayer p = new MediaAdapter();
+ p.play("mp4", "song.mp4");
+ p.play("vlc", "video.vlc");
+ }
+}
+--------------------------------------------------------------------
 //I/O Decorator//
 Package model;
 import java.io.*;
@@ -698,6 +727,53 @@ public class Main {
     }
 }
 ----------------------------------------------------------------------------
+//Decorator paƩern//
+package model;
+interface Coffee {
+ double cost();
+}
+class BasicCoffee implements Coffee {
+ public double cost() {
+ return 50;
+ }
+}
+class MilkDecorator implements Coffee {
+ Coffee c;
+ MilkDecorator(Coffee c) {
+ this.c = c;
+ }
+ public double cost() {
+ return c.cost() + 10;
+ }
+}
+class SugarDecorator implements Coffee {
+ Coffee c;
+ SugarDecorator(Coffee c) {
+ this.c = c;
+ }
+ public double cost() {
+ return c.cost() + 5;
+ }
+}
+class SyrupDecorator implements Coffee {
+ Coffee c;
+ SyrupDecorator(Coffee c) {
+ this.c = c;
+ }
+ public double cost() {
+ return c.cost() + 15;
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ Coffee c = new BasicCoffee();
+ c = new MilkDecorator(c);
+ c = new SugarDecorator(c);
+ c = new SyrupDecorator(c);
+ System.out.println("Total Cost: " + c.cost());
+ }
+} 
+-----------------------------------------------------------
 //Bridge design pattern//
 package model;
 interface Parts {
@@ -1026,3 +1102,105 @@ public class Main {
         d.display();
     }
 }
+-------------------------------------------------------
+//Strategy patern//
+Package model;
+interface PaymentStrategy {
+ void pay();
+}
+class CreditCardPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by Credit Card");
+ }
+}
+class PayPalPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by PayPal");
+ }
+}
+class UpiPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by UPI");
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ PaymentStrategy p;
+ p = new CreditCardPayment();
+ p.pay();
+ p = new PayPalPayment();
+ p.pay();
+ p = new UpiPayment();
+ p.pay();
+ }
+}
+-----------------------------------------------------------------
+//SOLID//
+Package model;
+interface ValidaƟon {
+ void validate();
+}
+interface PriceCalculaƟon {
+ void calculate();
+}
+interface Persistence {
+ void save();
+}
+class OrderValidaƟon implements ValidaƟon {
+ public void validate() {
+ System.out.println("Order Validated");
+ }
+}
+class PriceCalculator implements PriceCalculaƟon {
+ public void calculate() {
+ System.out.println("Price: 1000");
+ }
+}
+class OrderRepository implements Persistence {
+ public void save() {
+ System.out.println("Order Saved");
+ }
+}
+interface OrderType {
+ void process();
+}
+class OnlineOrder implements OrderType {
+ public void process() {
+ System.out.println("Online Order Processed");
+ }
+}
+class StoreOrder implements OrderType {
+ public void process() {
+ System.out.println("Store Order Processed");
+ }
+}
+class OrderProcessor {
+ ValidaƟon v;
+ PriceCalculaƟon p;
+ Persistence r;
+ OrderType o;
+ OrderProcessor(Validation v, PriceCalculation p,
+ Persistence r, OrderType o) {
+ this.v = v;
+ this.p = p;
+ this.r = r;
+ this.o = o;
+ }
+ void process() {
+ v.validate();
+ p.calculate();
+ o.process();
+ r.save();
+ }
+}
+public class Main {
+ public static void main(String[] args) {
+ OrderProcessor op = new OrderProcessor(
+ new OrderValidaƟon(),
+ new PriceCalculator(),
+ new OrderRepository(),
+ new OnlineOrder()
+ );
+ op.process();
+ }
+} 
