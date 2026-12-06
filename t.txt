@@ -1,0 +1,2200 @@
+ASS1 SETA Q2 
+
+Add build step-> Invoke top-level Maven targets. select maven version
+goals-> clean install
+Add post-build action-> Archive the artifacts.
+-----------------------------------------------------------------------------
+ASS1 SETA Q2 Build the project using Maven to generate a .war file.
+freestyle project
+git
+*/main
+build step-> invoke the top level Maven targets
+goals->clean package
+build step->excecute windows batch command
+
+#!/bin/bash
+set -e
+PROJECT_NAME="vprofile"
+mkdir -p versions
+WAR_FILE=$(find . -path "*/target/*.war" -type f -print -quit)
+if [ -z "$WAR_FILE" ]; then
+    echo "ERROR: WAR file not found"
+    exit 1
+fi
+TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+VERSIONED_WAR="${PROJECT_NAME}-${BUILD_NUMBER}-${TIMESTAMP}.war"
+cp "$WAR_FILE" "versions/$VERSIONED_WAR"
+echo "Created: versions/$VERSIONED_WAR"
+
+------------------------------------------------------------------------
+Q.3 build trigger->build periodically-> H/5 * * * *
+-------------------------------------------------------------------------
+Q.4 email extension-> manage jenkins->plugins->email extension plugin install
+email configuration-> manage jenkins-> system->extended email notification
+SMTP server-> smtp.gmail.com SMTP PORT-> 465
+project configure post build action->editable email notification
+Project Recipient List->user email 
+------------------------------------------------------------------
+Q5 DOCKER
+manage jenkins->credentials->system->global credentials->add credentials
+username with password
+create project->environment->Use secret text(s) or file(s)
+bindings->add bidings->DOCKERHUB_USER,DOCKERHUB_TOKEN,dockerhub-credentials
+build step->execute windows batch command
+
+
+#!/bin/bash
+set -e
+IMAGE_NAME="chandgudegayatri/my-node-app"
+BUILD_TAG="$BUILD_NUMBER"
+echo "Building Docker image..."
+docker build -t "$IMAGE_NAME:latest" -t "$IMAGE_NAME:$BUILD_TAG" .
+echo "Removing old container if it exists..."
+docker rm -f my-node-app-container 2>/dev/null || true
+echo "Running Docker container..."
+docker run -d --name my-node-app-container "$IMAGE_NAME:latest"
+echo "Logging in to Docker Hub..."
+echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+echo "Pushing latest tag..."
+docker push "$IMAGE_NAME:latest"
+echo "Pushing build number tag..."
+docker push "$IMAGE_NAME:$BUILD_TAG"
+echo "All Docker tasks completed successfully."
+docker logout
+
+---------------------------------------------------------------------------
+SET B Q1
+jacoco:report.
+
+create project->git atom branch->build step->
+invoke top level maven targets->maven version 3.9.16,goals->clean package jacoco:report
+execute shell->
+
+#!/bin/bash
+PROJECT_NAME="vprofile"
+RELEASE_VERSION="1.0"
+mkdir -p releases
+REPORT="target/site/jacoco/jacoco.xml"
+if [ ! -f "$REPORT" ]; then
+    echo "JaCoCo report not found!"
+    exit 1
+fi
+COVERAGE=$(python3 -c '
+import xml.etree.ElementTree as ET
+r = ET.parse("target/site/jacoco/jacoco.xml").getroot()
+c = next(x for x in r.findall("counter") if x.get("type") == "LINE")
+covered = int(c.get("covered"))
+missed = int(c.get("missed"))
+print(covered * 100 / (covered + missed) if covered + missed else 0)
+')
+
+echo "Code Coverage: $COVERAGE%"
+if awk "BEGIN {exit !($COVERAGE < 70)}"; then
+    echo "Coverage below 70%. Build should be UNSTABLE."
+fi
+cp target/vprofile-v2.war \
+    "releases/${PROJECT_NAME}-${RELEASE_VERSION}-${BUILD_ID}.war"
+echo "WAR file created successfully"
+
+
+
+archive artifacts->target/site/jacoco/jacoco.xml
+record jacoco coverage report->**/target/*.exec,**/*.class,**/*Test*.class
+**/target/classes
+**/src/main/java,**/*.java
+Change build status thresholds->instruction,complexity,line blank,line 70
+
+-------------------------------------------------------------------------------
+SETB Q3 (BUILD AND DEPLOY)
+
+build job create->This project is parameterized->String parameter
+GIT_BRANCH,main,Git branch to build
+Choice parameter->BUILD_ENV,development staging
+git->*/${GIT_BRANCH} branch
+build step->Invoke top-level Maven targets goals->clean package
+post build action->Archive the artifacts->target/*.war,target/*.jar
+post build action->Build other projects->deploy
+plugin->Parameterized Trigger install
+post build action->Trigger parameterized build on other projects->deploy->
+UPSTREAM_BUILD_ID=${BUILD_NUMBER}
+BUILD_ENV=${BUILD_ENV}
+
+
+deploy job create ->String Parameter 1 UPSTREAM_BUILD_ID ,1
+choice parameter->BUILD_ENV,development staging
+plugin->Copy Artifact plugin install->
+build step->Copy artifacts from another project- build,Specific build,
+${UPSTREAM_BUILD_ID},target/*.war,target/*.jar,artifact
+
+build step->Execute shell->
+
+
+#!/bin/bash
+set -e
+echo "Starting deployment..."
+echo "Build ID: ${UPSTREAM_BUILD_ID}"
+echo "Environment: ${BUILD_ENV}"
+# Create deployment directory without sudo
+DEPLOY_DIR="$WORKSPACE/deployment/${BUILD_ENV}"
+mkdir -p "$DEPLOY_DIR"
+# Find the artifact copied from Job A
+ARTIFACT=$(find "$WORKSPACE/artifact" -type f \
+  \( -name "*.war" -o -name "*.jar" \) | head -n 1)
+if [ -z "$ARTIFACT" ]; then
+    echo "ERROR: No WAR or JAR artifact found!"
+    exit 1
+fi
+# Copy artifact to deployment directory
+cp "$ARTIFACT" "$DEPLOY_DIR/"
+echo "Artifact copied successfully."
+echo "Deployment environment: ${BUILD_ENV}"
+echo "Deployment directory: ${DEPLOY_DIR}"
+ls -lh "$DEPLOY_DIR"
+echo "Deployment job completed successfully."
+
+-------------------------------------------------------------------------------------------
+ASS2 SET B Q1 
+
+pipeline job create->check maven,java
+
+pipeline {
+    agent {
+        label 'builtinubuntu'
+    }
+
+    tools {
+        maven '3.9.16'
+        jdk 'openjdk 21.0.8'
+    }
+
+    stages {
+        stage('fetch code') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/hkhcoder/vprofile-project.git'
+            }
+        }
+
+        stage('unit test') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+
+        stage('build the code') {
+            steps {
+                sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('archive the artifact') {
+            steps {
+                archiveArtifacts artifacts: '**/*.war'
+            }
+        }
+
+        stage('deploy to staging') {
+            steps {
+                sh "echo 'Deploying artifact to staging server.'"
+            }
+        }
+    }
+
+    post {
+        failure {
+            sh "echo 'Build failed. Notifying the development team.'"
+        }
+    }
+}
+
+-----------------------------------------------------------------------------------------------
+
+ASS2 SETA Q2->node.js app
+
+pipeline create->
+
+
+pipeline {
+    agent {
+        label 'builtin'
+    }
+
+    stages {
+
+        stage('Fetch Code') {
+            steps {
+                echo 'Fetching code from GitHub...'
+
+                git branch: 'main',
+                    url: 'https://github.com/tejasskamble/spnodeserver.git'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                echo 'Building Docker image...'
+
+                sh 'docker build -t my-node-app .'
+            }
+        }
+
+        stage('Run Docker Container') {
+            steps {
+                echo 'Removing old container if it exists...'
+
+                sh 'docker rm -f nodeserver || true'
+
+                echo 'Starting Node.js container...'
+
+                sh 'docker run -d --name nodeserver -p 5000:5000 my-node-app'
+
+                echo 'Waiting for 10 seconds...'
+
+                sh 'sleep 10'
+            }
+        }
+
+        stage('List Running Containers') {
+            steps {
+                echo 'Displaying running containers...'
+
+                sh 'docker ps'
+            }
+        }
+
+        stage('Stop and Remove Container') {
+            steps {
+                echo 'Stopping container...'
+
+                sh 'docker stop nodeserver'
+
+                echo 'Removing container...'
+
+                sh 'docker rm nodeserver'
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo 'Pipeline failed. Sending email notification...'
+
+            emailext(
+                to: 'chandgudegayatri@gmail.com',
+                subject: "Jenkins Build Failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """Hello Developer,
+
+The Jenkins pipeline has failed.
+
+Job Name: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Build URL: ${env.BUILD_URL}
+Git Repository: https://github.com/tejasskamble/spnodeserver.git
+Branch: main
+
+Please check the console output to identify the error.
+
+Regards,
+Jenkins
+"""
+            )
+        }
+    }
+}
+
+
+
+Email notification->plugin->Email Extension Plugin install->system->
+Extended E-mail Notification / SMTP configuration
+--------------------------------------------------------------------------------------
+
+
+ASS2 SET AQ4->
+
+
+pipeline {
+    agent {
+        label 'aws-ec2'
+    }
+
+    tools {
+        maven 'maven 3.9.10'
+        jdk 'openjdk 21.0.7'
+    }
+
+    stages {
+
+        stage('Fetch Source Code') {
+            steps {
+                echo 'Fetching code from GitHub...'
+
+                git branch: 'main',
+                    url: 'https://github.com/hkhcoder/vprofile-project.git'
+            }
+        }
+
+        stage('Run Unit Tests') {
+            steps {
+                echo 'Running Maven unit tests...'
+
+                sh 'mvn test'
+            }
+        }
+
+        stage('Build Project') {
+            steps {
+                echo 'Building the Maven project...'
+
+                sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('Copy WAR to Versions') {
+            steps {
+                echo 'Creating versions directory...'
+
+                sh 'mkdir -p versions'
+
+                echo 'Copying WAR file...'
+
+                sh '''
+                    if [ ! -f target/vprofile-v2.war ]; then
+                        echo "ERROR: WAR file not found!"
+                        exit 1
+                    fi
+
+                    cp target/vprofile-v2.war \
+                       "versions/vprofile-v2-${BUILD_NUMBER}.war"
+                '''
+
+                echo 'WAR file copied successfully.'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Build and unit tests completed successfully.'
+        }
+
+        failure {
+            echo 'Build or unit tests failed. Check the console output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
+        }
+    }
+}
+
+
+AWS EC2 agent label configure->manage jenkins->node agent ->label ec2
+Tools configure->Maven	maven 3.9.10,JDK openjdk 21.0.7
+--------------------------------------------------------------------------
+ASS2 SETB Q1 
+Slack Notification
+
+
+pipeline {
+    agent { label 'builtinubuntu' }
+
+    tools {
+        maven '3.9.16'
+        jdk 'openjdk 21.0.8'
+    }
+
+    stages {
+        stage('Fetch Code') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/hkhcoder/vprofile-project.git'
+            }
+        }
+
+        stage('Build the Code') {
+            steps {
+                sh 'mvn clean package -DskipTests'
+                sh 'mkdir -p versions'
+                sh 'cp target/vprofile-v2.war versions/vprofile-v2-' + env.BUILD_NUMBER + '.war'
+            }
+        }
+
+        stage('Unit Test') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+    }
+
+    post {
+        success {
+            slackSend(
+                channel: '#jenkinsserver',
+                color: 'good',
+                message: "SUCCESS: ${JOB_NAME} #${BUILD_NUMBER}"
+            )
+        }
+
+        failure {
+            slackSend(
+                channel: '#jenkinsserver',
+                color: 'danger',
+                message: "FAILURE: ${JOB_NAME} #${BUILD_NUMBER}"
+            )
+        }
+
+        unstable {
+            slackSend(
+                channel: '#jenkinsserver',
+                color: 'warning',
+                message: "UNSTABLE: ${JOB_NAME} #${BUILD_NUMBER}"
+            )
+        }
+    }
+}
+
+
+
+plugin->Slack Notification plugin install
+manage jenkins->system->slack->Workspace, Slack credential/token,channel configuration
+Credential ID निवडून Test Connection
+-----------------------------------------------------------------------------
+ASS2 SETB Q2
+automatic build push docker image 
+
+pipeline {
+    agent { label 'builtinubuntu' }
+
+    environment {
+        DOCKER_IMAGE = 'chandgudegayatri/my-node-app'
+    }
+
+    stages {
+
+        stage('Fetch Code') {
+            steps {
+                echo 'Fetching source code...'
+
+                git branch: 'main',
+                    url: 'https://github.com/tejasskamble/spnodeserver.git'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                echo 'Building Docker image...'
+
+                sh '''
+                    docker build -t $DOCKER_IMAGE:latest .
+                    docker tag $DOCKER_IMAGE:latest $DOCKER_IMAGE:$BUILD_NUMBER
+                '''
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                echo 'Logging in to Docker Hub and pushing images...'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerjenkins',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_PASSWORD" | docker login \
+                            -u "$DOCKER_USERNAME" --password-stdin
+
+                        docker push $DOCKER_IMAGE:latest
+                        docker push $DOCKER_IMAGE:$BUILD_NUMBER
+
+                        docker logout
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Docker image built and pushed successfully!'
+        }
+
+        failure {
+            echo 'Docker build or push failed!'
+        }
+    }
+}
+
+---------------------------------------------------------------------------------------------
+ASS2 SETB Q3 SONAR QUBE
+
+pipeline {
+    agent { label 'builtinubuntu' }
+
+    tools {
+        maven '3.9.16'
+        jdk 'openjdk 21.0.8'
+    }
+
+    stages {
+        stage('Fetch Code') {
+            steps {
+                git branch: 'atom',
+                    url: 'https://github.com/hkhcoder/vprofile-project.git'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'mvn install -DskipTests'
+                archiveArtifacts artifacts: 'target/*.war'
+            }
+        }
+
+        stage('Unit Test') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+
+        stage('Checkstyle Analysis') {
+            steps {
+                sh 'mvn checkstyle:checkstyle'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('sonarserver') {
+                    script {
+                        def scanner = tool 'sonarscaner720'
+                        sh """
+                            ${scanner}/bin/sonar-scanner \
+                            -Dsonar.projectKey=jenkins \
+                            -Dsonar.sources=src/ \
+                            -Dsonar.java.binaries=target/test-classes/com/visualpathit/account/controllerTest/ \
+                            -Dsonar.junit.reportPaths=target/surefire-reports/ \
+                            -Dsonar.jacoco.reportPaths=target/jacoco.exec \
+                            -Dsonar.checkstyle.reportPaths=target/checkstyle-result.xml
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+    }
+}
+
+------------------------------------------------------------------------------------------------------------------
+# Ansible #
+
+
+mkdir -p ~/ansible-project
+cd ~/ansible-project
+mkdir -p ~/ .ssh
+cp /home/Msc_2_2026/Downloads/Ansible.pem ~/.ssh/
+ls -l ~/.ssh/Ansible.pem
+chmod 600 ~/.ssh/Ansible.pem
+ssh -i ~/.ssh/Ansible.pem ubuntu@3.27.89.57
+exit
+vi ansible.cfg
+vi inventory
+chmod 600 /home/Msc_2_2026/Downloads/Ansible.pem
+ls -l /home/Msc_2_2026/Downloads/Ansible.pem
+ansible node1 -m ping
+ansible all -m ping
+
+
+sudo apt install ansible openssh-client -y
+
+vi ansible.cfg
+[defaults]
+inventory = ./inventory
+host_key_checking = False
+retry_files_enabled = False
+
+vi inventory
+[managed]
+node1 ansible_host=3.27.89.57 ansible_user=ubuntu ansible_ssh_private_key_file=/home/Msc_2_2026/Downloads/Ansible.pem
+node2 ansible_host=3.26.31.188 ansible_user=ubuntu ansible_ssh_private_key_file=/home/Msc_2_2026/Downloads/Ansible.pem
+
+ansible debian -b -m ansible.builtin.apt -a "name=apache2 state=present update_cache=yes"
+ansible redhat -b -m ansible.builtin.yum -a "name=httpd state=present"
+nano files/index.html
+<html>
+<body>
+<h1>Hello from Ansible</h1>
+</body>
+</html>
+
+ansible all -m ansible.builtin.copy -a "src=files/index.html dest=/tmp/index.html mode=0644"
+ansible all -m command -a "ls -l /tmp/index.html"
+ansible all -m ansible.builtin.copy -a "content='Created using Ansible ad-hoc command' dest=/tmp/ansible-demo.txt mode=0644"
+ansible all -m command -a "cat /tmp/ansible-demo.txt"
+ansible all -m ansible.builtin.file -a "path=/tmp/ansible-demo state=directory mode=0755"
+ansible all -m command -a "ls -ld /tmp/ansible-demo"
+ansible debian -b -m ansible.builtin.service -a "name=apache2 state=started enabled=yes"
+ansible redhat -b -m ansible.builtin.service -a "name=httpd state=started enabled=yes"
+ansible debian -b -m ansible.builtin.apt -a "name=curl state=present update_cache=yes"
+ansible redhat -b -m ansible.builtin.yum -a "name=tree state=present"
+ansible redhat -b -m ansible.builtin.dnf -a "name=tree state=present"
+ansible all -b -m ansible.builtin.user -a "name=ansibleuser state=present create_home=yes"
+ansible all -b -m command -a "id ansibleuser"
+ansible all -m ansible.builtin.setup
+ansible all -m ansible.builtin.setup -a "filter=ansible_distribution*"
+-------------------------------------------------------------------------------------
+(Ansible Playbook)
+
+mkdir -p ~/AnsibleJavaNginx/playbooks
+cd ~/AnsibleJavaNginx
+mkdir -p files
+
+cd ~/AnsibleJavaNginx
+
+nano ansible.cfg
+[defaults]
+inventory = ./inventory
+host_key_checking = False
+retry_files_enabled = False
+
+nano inventory
+[debian]
+node1 ansible_host=3.27.89.57 ansible_user=ubuntu ansible_ssh_private_key_file=/home/Msc_2_2026/Downloads/Ansible.pem
+node2 ansible_host=3.26.31.188 ansible_user=ubuntu ansible_ssh_private_key_file=/home/Msc_2_2026/Downloads/Ansible.pem
+
+[redhat]
+redhat  ansible_host=3.26.31.188 ansible_user=ubuntu ansible_ssh_private_key_file=/home/Msc_2_2026/Downloads/Ansible.pem
+
+
+nano playbooks/java.yml
+
+---
+- name: Update packages and install Java
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Update APT package manager on Debian systems
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Upgrade APT packages on Debian systems
+      ansible.builtin.apt:
+        upgrade: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Java on Ubuntu systems
+      ansible.builtin.apt:
+        name: openjdk-17-jdk
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Java on Amazon Linux
+      ansible.builtin.dnf:
+        name: java-17-amazon-corretto-devel
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Display installed Java version
+      ansible.builtin.command: java -version
+      register: java_result
+      changed_when: false
+      failed_when: java_result.rc != 0
+
+    - name: Show Java version output
+      ansible.builtin.debug:
+        msg: "{{ java_result.stderr_lines }}"
+
+
+ansible-playbook playbooks/java.yml --syntax-check
+ansible-playbook playbooks/java.yml
+
+
+nano playbooks/nginx.yml
+
+---
+- name: Install and start Nginx
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Update APT cache on Debian systems
+      ansible.builtin.apt:
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Install Nginx on Debian systems
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Nginx on Red Hat systems
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Start and enable Nginx service
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Check Nginx service status
+      ansible.builtin.command: systemctl is-active nginx
+      register: nginx_status
+      changed_when: false
+
+    - name: Display Nginx status
+      ansible.builtin.debug:
+        msg: "Nginx status: {{ nginx_status.stdout }}"
+
+
+
+ansible-playbook playbooks/nginx.yml --syntax-check
+ansible-playbook playbooks/nginx.yml
+
+
+nano playbooks/users.yml
+
+---
+- name: Create multiple users
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Create users with home directories
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: present
+        create_home: true
+      loop:
+        - student1
+        - student2
+        - developer1
+
+    - name: Verify created users
+      ansible.builtin.command: "id {{ item }}"
+      register: user_result
+      changed_when: false
+      loop:
+        - student1
+        - student2
+        - developer1
+
+    - name: Display user information
+      ansible.builtin.debug:
+        msg: "{{ item.stdout }}"
+      loop: "{{ user_result.results }}"
+
+
+ansible-playbook playbooks/users.yml --syntax-check
+ansible-playbook playbooks/users.yml
+
+ansible all -m ping
+ansible all -m setup -a "filter=ansible_distribution*"
+-----------------------------------------------------------------------------------------
+set C tooplate
+
+nano playbooks/website.yml
+
+---
+- name: Deploy Tooplate website using Nginx
+  hosts: all
+  become: true
+
+  vars:
+    template_url: "https://www.tooplate.com/zip-templates/2137_barista_cafe.zip"
+    download_dir: /tmp/tooplate
+    web_root: /var/www/html
+
+  tasks:
+    - name: Install Nginx on Debian systems
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Install Nginx on Red Hat systems
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Create download directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download Tooplate template ZIP
+      ansible.builtin.get_url:
+        url: "{{ template_url }}"
+        dest: "{{ download_dir }}/website.zip"
+        mode: "0644"
+
+    - name: Install unzip on Debian systems
+      ansible.builtin.apt:
+        name: unzip
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install unzip on Red Hat systems
+      ansible.builtin.dnf:
+        name: unzip
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Extract website template
+      ansible.builtin.unarchive:
+        src: "{{ download_dir }}/website.zip"
+        dest: "{{ download_dir }}"
+        remote_src: true
+        creates: "{{ download_dir }}/website_extracted"
+
+    - name: Find extracted HTML files
+      ansible.builtin.find:
+        paths: "{{ download_dir }}"
+        patterns: index.html
+        recurse: true
+        excludes: website.zip
+      register: website_index
+
+    - name: Copy website files to Nginx document root
+      ansible.builtin.copy:
+        src: "{{ website_index.files[0].path | dirname }}/"
+        dest: "{{ web_root }}/"
+        remote_src: true
+        mode: preserve
+      when: website_index.matched | int > 0
+
+    - name: Ensure Nginx is started and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+
+ansible-playbook playbooks/website.yml
+ansible-playbook playbooks/website.yml --syntax-check
+ansible-playbook playbooks/website.yml
+ansible all -b -m ansible.builtin.service -a "name=nginx state=started"
+http://YOUR_MANAGED_NODE_PUBLIC_IP
+
+nano playbooks/time.yml
+
+---
+- name: Configure time synchronization
+  hosts: all
+  become: true
+
+  handlers:
+    - name: Restart chrony on Debian
+      ansible.builtin.service:
+        name: chrony
+        state: restarted
+      when: ansible_os_family == "Debian"
+
+    - name: Restart chrony on Red Hat
+      ansible.builtin.service:
+        name: chronyd
+        state: restarted
+      when: ansible_os_family == "RedHat"
+
+  tasks:
+    - name: Install chrony on Debian systems
+      ansible.builtin.apt:
+        name: chrony
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Install chrony on Red Hat systems
+      ansible.builtin.dnf:
+        name: chrony
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Configure NTP server on Debian
+      ansible.builtin.lineinfile:
+        path: /etc/chrony/chrony.conf
+        regexp: '^pool '
+        line: 'pool pool.ntp.org iburst'
+      notify: Restart chrony on Debian
+      when: ansible_os_family == "Debian"
+
+    - name: Configure NTP server on Red Hat
+      ansible.builtin.lineinfile:
+        path: /etc/chrony.conf
+        regexp: '^pool '
+        line: 'pool pool.ntp.org iburst'
+      notify: Restart chrony on Red Hat
+      when: ansible_os_family == "RedHat"
+
+    - name: Ensure chrony is running on Debian
+      ansible.builtin.service:
+        name: chrony
+        state: started
+        enabled: true
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure chrony is running on Red Hat
+      ansible.builtin.service:
+        name: chronyd
+        state: started
+        enabled: true
+      when: ansible_os_family == "RedHat"
+
+    - name: Display time synchronization status
+      ansible.builtin.command: chronyc tracking
+      register: time_status
+      changed_when: false
+
+    - name: Show time synchronization information
+      ansible.builtin.debug:
+        var: time_status.stdout_lines
+
+ansible-playbook playbooks/time.yml --syntax-check
+ansible-playbook playbooks/time.yml
+ansible all -b -m command -a "chronyc sources -v"
+ansible all -b -m command -a "systemctl is-active chrony"
+ansible redhat -b -m command -a "systemctl is-active chronyd"
+ansible-playbook playbooks/time.yml
+-----------------------------------------------------------------------------
+ASS4 
+
+nano playbooks/create_user.yml
+---
+- name: Create users using variables
+  hosts: all
+  become: true
+
+  vars:
+    username: studentuser
+    comment: "Created using Ansible variables"
+
+  tasks:
+    - name: Create user with comment
+      ansible.builtin.user:
+        name: "{{ username }}"
+        comment: "{{ comment }}"
+        create_home: true
+        state: present
+
+    - name: Display created username
+      ansible.builtin.debug:
+        msg: "Created user: {{ username }}"
+
+    - name: Display user comment
+      ansible.builtin.debug:
+        msg: "User comment: {{ comment }}"
+
+ansible-playbook playbooks/create_user.yml --syntax-check
+ansible-playbook playbooks/create_user.yml
+ansible all -b -m command -a "id studentuser"
+------------------------------------------------
+set b
+
+nano templates/index.html.j2
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ansible NGINX Server</title>
+</head>
+<body>
+    <h1>Welcome to NGINX Server</h1>
+
+    <h2>Server Details</h2>
+
+    <p>Hostname: {{ ansible_hostname }}</p>
+
+    <p>IP Address: {{ ansible_default_ipv4.address }}</p>
+</body>
+</html>
+
+
+nano templates/nginx.conf.j2
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name _;
+
+    root /var/www/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+
+
+nano deploy_nginx.yml
+---
+- name: Configure NGINX using Jinja2 templates
+  hosts: debian_nodes
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Install NGINX
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: Copy rendered NGINX configuration
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/sites-available/default
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart NGINX
+
+    - name: Create website document root
+      ansible.builtin.file:
+        path: /var/www/html
+        state: directory
+        mode: "0755"
+
+    - name: Deploy rendered index page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Ensure NGINX is enabled and running
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart NGINX
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
+
+ansible-playbook deploy_nginx.yml --syntax-check
+ansible-playbook deploy_nginx.yml
+ansible debian_nodes -b -m command -a "systemctl is-active nginx"
+ansible debian_nodes -m setup -a "filter=ansible_default_ipv4"
+http://MANAGED_NODE_1_IP
+http://MANAGED_NODE_2_IP
+-----------------------------------------------------------------
+set c
+
+cd ~/SetC_Ansible
+ansible-galaxy role init apache
+ls -R apache
+mkdir -p apache/templates
+nano apache/templates/index.html.j2
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ansible Apache Server</title>
+</head>
+<body>
+    <h1>Welcome to Apache Web Server</h1>
+    <p>Hostname: {{ ansible_hostname }}</p>
+    <p>IPv4 Address: {{ ansible_default_ipv4.address }}</p>
+</body>
+</html>
+
+
+nano apache/tasks/main.yml
+---
+- name: Install Apache on Debian family
+  ansible.builtin.apt:
+    name: apache2
+    state: present
+    update_cache: true
+
+- name: Deploy HTML page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Apache
+
+- name: Ensure Apache is enabled and running
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true
+
+
+nano apache/handlers/main.yml
+---
+- name: Restart Apache
+  ansible.builtin.service:
+    name: apache2
+    state: restarted
+
+cd ~/SetC_Ansible
+nano site.yml
+---
+- name: Configure Apache on Debian servers
+  hosts: debian_nodes
+  become: true
+  gather_facts: true
+
+  roles:
+    - apache
+
+ansible-playbook site.yml --syntax-check
+ansible-playbook site.yml
+ansible debian_nodes -b -m command -a "systemctl is-active apache2"
+ansible debian_nodes -m setup -a "filter=ansible_default_ipv4"
+http://DEBIAN_SERVER_IP
+-----------------------------------------------------------------------------
+
+Kuberbet 3 instance Master,Worker,Storage
+
+sudo apt update
+sudo apt install -y curl ca-certificates gpg apt-transport-https
+sudo apt install -y containerd
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml
+
+sudo sed -i \
+'s/SystemdCgroup = false/SystemdCgroup = true/' \
+/etc/containerd/config.toml
+
+sudo systemctl restart containerd
+sudo systemctl enable containerd
+
+sudo swapoff -a
+sudo sed -i '/ swap / s/^/#/' /etc/fstab
+
+sudo modprobe overlay
+sudo modprobe br_netfilter
+
+cat <<EOF | sudo tee /etc/modules-load.d/k8s.conf
+overlay
+br_netfilter
+EOF
+
+cat <<EOF | sudo tee /etc/sysctl.d/k8s.conf
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward = 1
+EOF
+
+sudo sysctl --system
+
+sudo mkdir -p /etc/apt/keyrings
+
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.34/deb/Release.key \
+| sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.34/deb/ /' \
+| sudo tee /etc/apt/sources.list.d/kubernetes.list
+
+sudo apt update
+sudo apt install -y kubelet kubeadm kubectl
+sudo apt-mark hold kubelet kubeadm kubectl
+
+sudo systemctl enable kubelet
+
+sudo kubeadm init \
+  --apiserver-advertise-address=MASTER_PRIVATE_IP \
+  --pod-network-cidr=192.168.0.0/16
+
+mkdir -p $HOME/.kube
+
+sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.30.3/manifests/calico.yaml
+kubectl get nodes
+kubectl get pods -A
+
+kubeadm token create --print-join-command
+kubectl get nodes -o wide
+
+kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.32/deploy/local-path-storage.yaml
+kubectl get pods -n local-path-storage
+kubectl get storageclass
+
+mkdir -p ~/k8s-assignment/set-a
+cd ~/k8s-assignment/set-a
+nano postgres.yaml
+
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+type: Opaque
+stringData:
+  POSTGRES_USER: admin
+  POSTGRES_PASSWORD: Admin12345
+  POSTGRES_DB: studentdb
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+  type: ClusterIP
+
+
+kubectl apply -f postgres.yaml
+kubectl rollout status deployment/postgres --timeout=180s
+kubectl get pods,pvc,svc
+
+nano adminer.yaml
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adminer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: adminer
+  template:
+    metadata:
+      labels:
+        app: adminer
+    spec:
+      containers:
+        - name: adminer
+          image: adminer:latest
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adminer
+spec:
+  type: NodePort
+  selector:
+    app: adminer
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+
+
+kubectl apply -f adminer.yaml
+kubectl rollout status deployment/adminer
+kubectl get pods,svc
+
+http://EC2-PUBLIC-IP:30080
+
+
+mkdir -p ~/k8s-assignment/set-b
+cd ~/k8s-assignment/set-b
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+)
+
+func main() {
+	http.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{
+			"message": "Go API is running",
+			"database": os.Getenv("DB_HOST"),
+		})
+	})
+
+	log.Println("API running on port 8080")
+	log.Fatal(http.ListenAndServe(":8080", nil))
+}
+
+
+nano Dockerfile
+
+FROM golang:1.24-alpine AS build
+WORKDIR /app
+COPY main.go .
+RUN go mod init student-api && CGO_ENABLED=0 go build -o server main.go
+
+FROM alpine:3.22
+WORKDIR /app
+COPY --from=build /app/server .
+EXPOSE 8080
+CMD ["./server"]
+
+
+docker login
+docker build -t YOUR_DOCKERHUB_USERNAME/student-api:1.0 .
+docker push YOUR_DOCKERHUB_USERNAME/student-api:1.0
+
+nano api.yaml
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: go-api
+  template:
+    metadata:
+      labels:
+        app: go-api
+    spec:
+      containers:
+        - name: go-api
+          image: YOUR_DOCKERHUB_USERNAME/student-api:1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-api
+spec:
+  type: NodePort
+  selector:
+    app: go-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30081
+
+
+kubectl apply -f api.yaml
+kubectl rollout status deployment/go-api
+kubectl get pods,svc
+
+kubectl port-forward svc/go-api 8080:8080
+curl http://localhost:8080/api
+
+
+mkdir -p ~/k8s-assignment/set-c/frontend
+cd ~/k8s-assignment/set-c/frontend
+
+nano index.html
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Management</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2ff;
+            text-align: center;
+            padding: 50px;
+        }
+        .card {
+            background: white;
+            padding: 25px;
+            margin: auto;
+            max-width: 450px;
+            border-radius: 12px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #4f46e5;
+            color: white;
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Student Management</h1>
+        <p>Kubernetes Three-Tier Application</p>
+        <button onclick="loadAPI()">Test Go API</button>
+        <p id="result">Click the button to test the API.</p>
+    </div>
+
+    <script>
+        async function loadAPI() {
+            const result = document.getElementById("result");
+            try {
+                const response = await fetch("/api");
+                const data = await response.json();
+                result.textContent = data.message;
+            } catch (error) {
+                result.textContent = "API connection failed.";
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+nano nginx.conf
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location /api {
+        proxy_pass http://go-api:8080/api;
+    }
+}
+
+
+nano Dockerfile
+
+FROM nginx:alpine
+
+COPY index.html /usr/share/nginx/html/index.html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+
+docker login
+docker build -t YOUR_DOCKERHUB_USERNAME/student-frontend:1.0 .
+docker push YOUR_DOCKERHUB_USERNAME/student-frontend:1.0
+nano frontend.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: YOUR_DOCKERHUB_USERNAME/student-frontend:1.0
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30082
+
+
+kubectl apply -f frontend.yaml
+kubectl rollout status deployment/frontend
+kubectl get pods,svc
+
+http://EC2-PUBLIC-IP:30082
+--------------------------------------------------------------------------------
+
+//# MLflow #//
+
+//MLflow tracking server &Client//
+import mlflow
+# Configure MLflow Tracking Server
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# Set experiment
+mlflow.set_experiment("Apple Sales Demand")
+# Start an MLflow run
+with mlflow.start_run():
+    # Log parameters
+    mlflow.log_param("model", "Linear Regression")
+    mlflow.log_param("dataset", "apple_sales_demand.csv")
+    # Log metrics
+    mlflow.log_metric("rmse", 25.4)
+    mlflow.log_metric("mae", 18.7)
+    print("MLflow run completed successfully!")
+    print("Run ID:", mlflow.active_run().info.run_id)
+--------------------------------------------------------
+//search experiment//
+import mlflow
+# Connect to MLflow Tracking Server
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# Create MLflow client
+client = mlflow.MlflowClient()
+# Search all experiments
+experiments = client.search_experiments()
+print("Experiments on MLflow Server")
+print("=" * 50)
+for experiment in experiments:
+    print("Experiment ID   :", experiment.experiment_id)
+    print("Experiment Name :", experiment.name)
+    print("Artifact Location:", experiment.artifact_location)
+    print("Lifecycle Stage :", experiment.lifecycle_stage)
+    print("Creation Time   :", experiment.creation_time)
+    print("-" * 50)
+-----------------------------------------------------------------
+//default experiment//
+import mlflow
+# Connect to MLflow Tracking Server
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# Create MLflow client
+client = mlflow.MlflowClient()
+# Get the default experiment
+experiment = client.get_experiment("0")
+# Display experiment details
+print("Default Experiment Name :", experiment.name)
+print("Lifecycle Stage         :", experiment.lifecycle_stage)
+---------------------------------------------------------------------
+//apple experiments//
+import mlflow
+# Connect to MLflow Tracking Server
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# Create MLflow client
+client = mlflow.MlflowClient()
+# Create Apples experiment with meaningful tags
+tags = {
+    "project_name": "apple_sales_prediction",
+    "domain": "agriculture",
+    "problem_type": "demand_prediction",
+    "dataset": "synthetic_apple_sales",
+    "created_by": "student"
+}
+experiment_id = client.create_experiment(
+    name="Apples",
+    tags=tags
+)
+print("Apples experiment created successfully!")
+print("Experiment ID:", experiment_id)
+# Search experiments using project_name tag
+experiments = client.search_experiments(
+    filter_string="tags.project_name = 'apple_sales_prediction'"
+)
+print("\nExperiments matching project_name tag:")
+print("=" * 50)
+for experiment in experiments:
+    print("Experiment ID   :", experiment.experiment_id)
+    print("Experiment Name :", experiment.name)
+    print("Project Name    :", experiment.tags.get("project_name"))
+    print("Domain          :", experiment.tags.get("domain"))
+    print("Problem Type    :", experiment.tags.get("problem_type"))
+-------------------------------------------------------------------------
+//apple dataset//
+import numpy as np
+import pandas as pd
+# Reproducible results
+np.random.seed(42)
+# Generate monthly data for 5 years
+dates = pd.date_range(
+    start="2019-01-01",
+    end="2023-12-01",
+    freq="MS"
+)
+data = pd.DataFrame({
+    "Date": dates
+})
+# Month
+data["Month"] = data["Date"].dt.month
+# Year
+data["Year"] = data["Date"].dt.year
+# -----------------------------
+# 1. Create Season
+# -----------------------------
+def get_season(month):
+
+    if month in [12, 1, 2]:
+        return "Winter"
+
+    elif month in [3, 4, 5]:
+        return "Spring"
+
+    elif month in [6, 7, 8]:
+        return "Summer"
+
+    else:
+        return "Autumn"
+data["Season"] = data["Month"].apply(get_season)
+# -----------------------------
+# 2. Generate Inflation
+# -----------------------------
+data["Inflation_Rate"] = np.random.normal(
+    loc=5.0,
+    scale=1.0,
+    size=len(data)
+)
+# Make sure inflation is positive
+data["Inflation_Rate"] = data["Inflation_Rate"].clip(lower=1)
+# -----------------------------
+# 3. Generate Apple Price
+# -----------------------------
+data["Apple_Price"] = (
+    100
+    + (data["Inflation_Rate"] * 3)
+    + np.random.normal(0, 5, len(data))
+)
+# -----------------------------
+# 4. Generate Promotion
+# -----------------------------
+data["Promotion"] = np.random.choice(
+    [0, 1],
+    size=len(data),
+    p=[0.7, 0.3]
+)
+# -----------------------------
+# 5. Seasonal Demand Effect
+# -----------------------------
+season_effect = {
+    "Winter": 150,
+    "Spring": 50,
+    "Summer": -100,
+    "Autumn": 250
+}
+data["Season_Effect"] = data["Season"].map(season_effect)
+# -----------------------------
+# 6. Generate Sales Demand
+# -----------------------------
+data["Sales_Demand"] = (
+    1000
+    + data["Season_Effect"]
+    + (data["Promotion"] * 150)
+    - (data["Apple_Price"] * 2)
+    - (data["Inflation_Rate"] * 20)
+    + np.random.normal(0, 50, len(data))
+)
+# Demand cannot be negative
+data["Sales_Demand"] = (
+    data["Sales_Demand"]
+    .clip(lower=100)
+    .round()
+    .astype(int)
+)
+# Remove helper column
+data.drop(columns=["Season_Effect"], inplace=True)
+# -----------------------------
+# 7. Save Dataset
+# -----------------------------
+data.to_csv(
+    "apple_sales_demand.csv",
+    index=False
+)
+# -----------------------------
+# 8. Display Results
+# -----------------------------
+print("Apple sales dataset generated successfully!")
+print()
+print("Dataset shape:", data.shape)
+print("\nFirst 10 records:")
+print(data.head(10))
+print("\nDataset information:")
+print(data.info())
+print("\nSummary statistics:")
+print(data.describe())
+----------------------------------------------------
+//tracking train and log //
+import pandas as pd
+import mlflow
+import mlflow.sklearn
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+# ---------------------------------------
+# 1. Connect to MLflow Tracking Server
+# ---------------------------------------
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# ---------------------------------------
+# 2. Select/Create Experiment
+# ---------------------------------------
+mlflow.set_experiment("Apples")
+# ---------------------------------------
+# 3. Load Dataset
+# ---------------------------------------
+data = pd.read_csv("apple_sales_demand.csv")
+print("Dataset loaded successfully!")
+print("Dataset shape:", data.shape)
+# ---------------------------------------
+# 4. Convert Season to numeric variables
+# ---------------------------------------
+data = pd.get_dummies(
+    data,
+    columns=["Season"],
+    drop_first=True
+)
+# ---------------------------------------
+# 5. Select Features and Target
+# ---------------------------------------
+X = data.drop(
+    columns=["Date", "Sales_Demand"]
+)
+y = data["Sales_Demand"]
+# ---------------------------------------
+# 6. Train/Test Split
+# ---------------------------------------
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+# ---------------------------------------
+# 7. Start MLflow Run
+# ---------------------------------------
+with mlflow.start_run():
+    # Model parameters
+    model_name = "Linear Regression"
+    test_size = 0.2
+
+    # Log parameters
+    mlflow.log_param("model", model_name)
+    mlflow.log_param("test_size", test_size)
+    mlflow.log_param("dataset", "apple_sales_demand.csv")
+    mlflow.log_param("features", list(X.columns))
+    # ---------------------------------------
+    # 8. Train Model
+    # ---------------------------------------
+    model = LinearRegression()
+    model.fit(X_train, y_train)
+    # ---------------------------------------
+    # 9. Make Predictions
+    # ---------------------------------------
+    predictions = model.predict(X_test)
+    # ---------------------------------------
+    # 10. Calculate Metrics
+    # ---------------------------------------
+    mse = mean_squared_error(y_test, predictions)
+    rmse = mse ** 0.5
+    mae = mean_absolute_error(y_test, predictions)
+    r2 = r2_score(y_test, predictions)
+    # ---------------------------------------
+    # 11. Log Metrics to MLflow
+    # ---------------------------------------
+    mlflow.log_metric("MSE", mse)
+    mlflow.log_metric("RMSE", rmse)
+    mlflow.log_metric("MAE", mae)
+    mlflow.log_metric("R2", r2)
+    # ---------------------------------------
+    # 12. Log Model
+    # ---------------------------------------
+    mlflow.sklearn.log_model(
+        model,
+        "apple_sales_model"
+    )
+    # ---------------------------------------
+    # 13. Display Results
+    # ---------------------------------------
+    print("\nModel Training Completed!")
+    print("--------------------------------")
+    print("Model :", model_name)
+    print("MSE   :", mse)
+    print("RMSE  :", rmse)
+    print("MAE   :", mae)
+    print("R2    :", r2)
+    print("\nMLflow Run ID:")
+    print(mlflow.active_run().info.run_id)
+    print("\nModel logged successfully!")
+---------------------------------------------------------
+//hyperparameter tuning//
+import mlflow
+# Connect to MLflow Tracking Server
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# Create/select experiment
+mlflow.set_experiment("Apple Hyperparameter Tuning")
+print("MLflow Tracking Server configured successfully!")
+print("Experiment: Apple Hyperparameter Tuning")
+---------------------------------------------------
+//wine quality.//
+import pandas as pd
+import numpy as np
+import mlflow
+import mlflow.tensorflow
+from tensorflow import keras
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error
+# ============================================================
+# STEP 1: CONNECT TO MLFLOW TRACKING SERVER
+# ============================================================
+
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+
+EXPERIMENT_NAME = "Wine Quality Hyperparameter Tuning"
+
+mlflow.set_experiment(EXPERIMENT_NAME)
+
+print("=" * 60)
+print("MLflow Tracking Server Connected")
+print("Experiment:", EXPERIMENT_NAME)
+print("=" * 60)
+
+
+# ============================================================
+# STEP 2: PREPARE DATA
+# ============================================================
+
+print("\nLoading Wine Quality dataset...")
+
+url = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv"
+
+data = pd.read_csv(url, sep=";")
+
+print("Dataset loaded successfully!")
+print("Dataset shape:", data.shape)
+
+# Features
+X = data.drop("quality", axis=1)
+
+# Target
+y = data["quality"]
+
+# Train/test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.20,
+    random_state=42
+)
+
+# Standardize features
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+print("Training samples:", X_train.shape[0])
+print("Testing samples :", X_test.shape[0])
+print("Number of features:", X_train.shape[1])
+
+
+# ============================================================
+# STEP 3: DEFINE MODEL ARCHITECTURE
+# ============================================================
+
+def build_model(learning_rate, momentum):
+
+    model = keras.Sequential([
+        keras.layers.Input(shape=(X_train.shape[1],)),
+
+        keras.layers.Dense(
+            64,
+            activation="relu"
+        ),
+
+        keras.layers.Dense(
+            32,
+            activation="relu"
+        ),
+
+        keras.layers.Dense(
+            1
+        )
+    ])
+
+    optimizer = keras.optimizers.SGD(
+        learning_rate=learning_rate,
+        momentum=momentum
+    )
+
+    model.compile(
+        optimizer=optimizer,
+        loss="mse",
+        metrics=["mae"]
+    )
+
+    return model
+
+
+# ============================================================
+# STEP 4: HYPERPARAMETER VALUES
+# ============================================================
+
+learning_rates = [
+    0.001,
+    0.01,
+    0.05,
+    0.1
+]
+
+momentums = [
+    0.0,
+    0.5,
+    0.9
+]
+
+
+# ============================================================
+# STEP 5: HYPERPARAMETER OPTIMIZATION
+# ============================================================
+
+best_rmse = float("inf")
+best_run_id = None
+
+print("\n")
+print("=" * 60)
+print("STARTING HYPERPARAMETER OPTIMIZATION")
+print("=" * 60)
+
+for learning_rate in learning_rates:
+
+    for momentum in momentums:
+
+        print("\n--------------------------------------------")
+        print("Learning Rate:", learning_rate)
+        print("Momentum     :", momentum)
+        print("--------------------------------------------")
+
+        # Start MLflow run
+        with mlflow.start_run() as run:
+
+            # --------------------------------------------
+            # Log parameters
+            # --------------------------------------------
+
+            mlflow.log_param(
+                "learning_rate",
+                learning_rate
+            )
+
+            mlflow.log_param(
+                "momentum",
+                momentum
+            )
+
+            mlflow.log_param(
+                "epochs",
+                50
+            )
+
+            mlflow.log_param(
+                "batch_size",
+                32
+            )
+
+            mlflow.log_param(
+                "optimizer",
+                "SGD"
+            )
+
+            mlflow.log_param(
+                "architecture",
+                "64-32-1"
+            )
+
+            # --------------------------------------------
+            # Build model
+            # --------------------------------------------
+
+            model = build_model(
+                learning_rate,
+                momentum
+            )
+
+            # --------------------------------------------
+            # Train model
+            # --------------------------------------------
+
+            model.fit(
+                X_train,
+                y_train,
+                epochs=50,
+                batch_size=32,
+                verbose=0
+            )
+
+            # --------------------------------------------
+            # Make predictions
+            # --------------------------------------------
+
+            predictions = model.predict(
+                X_test,
+                verbose=0
+            ).flatten()
+
+            # --------------------------------------------
+            # Calculate RMSE
+            # --------------------------------------------
+
+            mse = mean_squared_error(
+                y_test,
+                predictions
+            )
+
+            rmse = np.sqrt(mse)
+
+            # --------------------------------------------
+            # Log metric
+            # --------------------------------------------
+
+            mlflow.log_metric(
+                "RMSE",
+                float(rmse)
+            )
+
+            # --------------------------------------------
+            # Log model
+            # --------------------------------------------
+
+            mlflow.tensorflow.log_model(
+                model,
+                "model"
+            )
+
+             # Display result
+            # --------------------------------------------
+
+            print("RMSE:", rmse)
+            print("Run ID:", run.info.run_id)
+
+            # Check best model
+            
+
+            if rmse < best_rmse:
+
+                best_rmse = rmse
+                best_run_id = run.info.run_id
+
+                best_learning_rate = learning_rate
+                best_momentum = momentum
+# STEP 6: DISPLAY BEST MODEL
+print("\n")
+print("=" * 60)
+print("BEST MODEL FOUND")
+print("=" * 60)
+print("Best RMSE        :", best_rmse)
+print("Best Learning Rate:", best_learning_rate)
+print("Best Momentum     :", best_momentum)
+print("Best Run ID       :", best_run_id)
+# STEP 7: REGISTER BEST MODEL
+print("\n")
+print("=" * 60)
+print("REGISTERING BEST MODEL")
+print("=" * 60)
+model_uri = f"runs:/{best_run_id}/model"
+model_name = "WineQualityBestModel"
+
+try:
+
+    registered_model = mlflow.register_model(
+        model_uri=model_uri,
+        name=model_name
+    )
+
+    print("Model registered successfully!")
+    print("Model Name   :", registered_model.name)
+    print("Model Version:", registered_model.version)
+
+except Exception as e:
+
+    print("Model registration failed.")
+    print("Error:", e)
+# FINAL RESULT
+print("\n")
+print("=" * 60)
+print("EXPERIMENT COMPLETED")
+print("=" * 60)
+print("Experiment:", EXPERIMENT_NAME)
+print("Best RMSE:", best_rmse)
+print("Best Learning Rate:", best_learning_rate)
+print("Best Momentum:", best_momentum)
+print("Best Run ID:", best_run_id)
+print("Registered Model:", model_name)
+print("\nOpen MLflow UI:")
+print("http://127.0.0.1:5000")
+-------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
