@@ -1,0 +1,1028 @@
+MVC 
+controller ----- package
+CalculatorController.java  ---- Class
+
+package controller;
+import java.io.IOException;
+import jakarta.servlet.*;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import model.CalculatorModel;
+@WebServlet("/CalculatorController")
+public class CalculatorController extends HttpServlet {
+    protected void doPost(HttpServletRequest request,
+            HttpServletResponse response)
+            throws ServletException, IOException {
+        double n1 = Double.parseDouble(request.getParameter("number1"));
+        double n2 = Double.parseDouble(request.getParameter("number2"));
+        String op = request.getParameter("operation");
+        CalculatorModel m = new CalculatorModel();
+        m.setNumber1(n1);
+        m.setNumber2(n2);
+        switch (op) {
+            case "add": m.add(); break;
+            case "subtract": m.subtract(); break;
+            case "multiply": m.multiply(); break;
+            case "divide": m.divide(); break;
+        }
+        request.setAttribute("result", m.getResult());
+        request.getRequestDispatcher("calculator.jsp")
+               .forward(request, response);
+    }
+}
+
+model ---- package
+CalculatorModel.java ------- Class
+package model;
+public class CalculatorModel {
+    private double number1;
+    private double number2;
+    private double result;
+    public double getNumber1() {
+        return number1;
+    }
+    public void setNumber1(double number1) {
+        this.number1 = number1;
+    }
+    public double getNumber2() {
+        return number2;
+    }
+    public void setNumber2(double number2) {
+        this.number2 = number2;
+    }
+    public double getResult() {
+        return result;
+    }
+      public void add() {
+        result = number1 + number2;
+    }
+    public void subtract() {
+        result = number1 - number2;
+    }
+    public void multiply() {
+        result = number1 * number2;
+    }
+    public void divide() {
+        if (number2 != 0) {
+            result = number1 / number2;
+        } else {
+            throw new ArithmeticException("Cannot divide by zero");
+        }
+    }
+}
+webapp ------ calcutator.jsp 
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MVC Calculator</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #e6f0ff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .box {
+            background: white;
+            padding: 30px;
+            width: 320px;
+            text-align: center;
+            border-radius: 12px;
+            box-shadow: 0 0 15px gray;
+        }
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            background: #5271ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        h3 {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>MVC Calculator</h2>
+        <form action="CalculatorController" method="post">
+            <input type="number" step="any" name="number1"
+                   placeholder="Enter First Number" required>
+            <input type="number" step="any" name="number2"
+                   placeholder="Enter Second Number" required>
+            <br>
+            <button name="operation" value="add">+</button>
+            <button name="operation" value="subtract">-</button>
+            <button name="operation" value="multiply">*</button>
+            <button name="operation" value="divide">/</button>
+        </form>
+        <h3>Result: ${result}</h3>
+        <p style="color:red">${error}</p>
+    </div>
+</body>
+</html>
+webapp ----- index.jsp
+<%@ page language="java" contentType="text/html; charset=UTF-8" %>
+<%
+    response.sendRedirect("calculator.jsp");
+%>
+---------------------------------------------------------------------------------
+(SRP)
+model ---- package
+Main.java --- Class
+
+package model;
+import java.util.*;
+import java.io.*;
+class Student {
+    String name = "Gayatri";
+}
+class Grade {
+    void display() {
+        System.out.println("Grade: A");
+    }
+}
+class Save {
+    void save() {
+        System.out.println("Data Saved");
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Student s = new Student();
+        System.out.println("Name: " + s.name);
+        new Grade().display();
+        new Save().save();
+    }
+}
+-------------------------------------------------------------------------
+(OCP)
+model --- package
+Main.java --- Class
+
+package model;
+abstract class Shape {
+    abstract double area();
+}
+class Circle extends Shape {
+    double area() {
+        return 3.14 * 5 * 5;
+    }
+}
+class Square extends Shape {
+    double area() {
+        return 4 * 4;
+    }
+}
+class Triangle extends Shape {
+    double area() {
+        return 0.5 * 6 * 3;
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Shape c = new Circle();
+        Shape s = new Square();
+        Shape t = new Triangle();
+        System.out.println("Circle Area: " + c.area());
+        System.out.println("Square Area: " + s.area());
+        System.out.println("Triangle Area: " + t.area());
+    }
+}
+---------------------------------------------------------------------
+(LSP)
+model - package
+Main.java -- Class
+
+package model;
+class Bird {
+    void eat() {
+        System.out.println("Bird is eating");
+    }
+}
+interface FlyingBird {
+    void fly();
+}
+class Sparrow extends Bird implements FlyingBird {
+    public void fly() {
+        System.out.println("Sparrow is flying");
+    }
+}
+class Penguin extends Bird {
+    void swim() {
+        System.out.println("Penguin is swimming");
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Sparrow s = new Sparrow();
+        s.eat();
+        s.fly();
+        Penguin p = new Penguin();
+        p.eat();
+        p.swim();
+    }
+}
+-------------------------------------------------------------------
+(ISP)
+model --- package
+Model.java -- Class
+
+package model;
+interface Workable {
+    void work();
+}
+interface Feedable {
+    void eat();
+}
+interface Restable {
+    void sleep();
+}
+interface Payable {
+    void get_paid();
+}
+class HumanWorker implements Workable, Feedable, Restable, Payable {
+    public void work() {
+        System.out.println("Human is working");
+    }
+    public void eat() {
+        System.out.println("Human is eating");
+    }
+    public void sleep() {
+        System.out.println("Human is sleeping");
+    }
+    public void get_paid() {
+        System.out.println("Human receives salary");
+    }
+}
+class RobotWorker implements Workable, Payable {
+    public void work() {
+        System.out.println("Robot is working");
+    }
+    public void get_paid() {
+        System.out.println("Robot receives payment");
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        HumanWorker h = new HumanWorker();
+        h.work();
+        h.eat();
+        h.sleep();
+        h.get_paid();
+        System.out.println("----------------");
+        RobotWorker r = new RobotWorker();
+        r.work();
+        r.get_paid();
+    }
+}
+----------------------------------------------------------------------------
+//Singleton design pattern// 
+package model;
+class DatabaseConnection {
+    private static DatabaseConnection instance;
+    private DatabaseConnection() {
+        System.out.println("Database Connection Created");
+    }
+    public static synchronized DatabaseConnection getConnection() {
+        if (instance == null) {
+            instance = new DatabaseConnection();
+        }
+        return instance;
+    }
+}
+public class Singleton {
+    public static void main(String[] args) {
+        DatabaseConnection con1 =
+                DatabaseConnection.getConnection();
+        DatabaseConnection con2 =
+                DatabaseConnection.getConnection();
+        if (con1 == con2) {
+            System.out.println("Both connections are same.");
+        } else {
+            System.out.println("Different connections.");
+        }
+    }
+}
+-------------------------------------------------------------------------------------
+//Singleton pattern for multithreading//
+package model;
+class Singleton {
+    private static Singleton instance;
+    private Singleton() {
+        System.out.println("Object Created");
+    }
+    public static synchronized Singleton getInstance() {
+        if (instance == null) {
+            instance = new Singleton();
+        }
+        return instance;
+    }
+}
+public class Single {
+    public static void main(String[] args) {
+        Thread t1 = new Thread(() -> {
+            Singleton obj = Singleton.getInstance();
+            System.out.println("Thread 1 got object");
+        });
+        Thread t2 = new Thread(() -> {
+            Singleton obj = Singleton.getInstance();
+            System.out.println("Thread 2 got object");
+        });
+        t1.start();
+        t2.start();
+    }
+}
+--------------------------------------------------------------------------------
+//Singleton pattern//
+package model;
+class LoggerService {
+    private static LoggerService instance;
+    private LoggerService() {
+        System.out.println("LoggerService Object Created");
+    }
+    public static LoggerService getInstance() {
+        if (instance == null) {
+            instance = new LoggerService();
+        }
+        return instance;
+    }
+    public void log(String message) {
+        System.out.println("LOG: " + message);
+    }
+}
+public class Singleton {
+    public static void main(String[] args) {
+        LoggerService logger1 =
+                LoggerService.getInstance();
+        logger1.log("Application Started");
+        LoggerService logger2 =
+                LoggerService.getInstance();
+        logger2.log("Application Running");
+        if (logger1 == logger2) {
+            System.out.println("Both are same LoggerService instance.");
+        }
+    }
+}
+-----------------------------------------------------------------------------
+//Abstract factory pattern// 
+package model;
+interface Camera {
+    void photo();
+}
+interface Video {
+    void record();
+}
+
+class Android implements Camera, Video {
+    public void photo() {
+        System.out.println("Android: Taking Photo");
+    }
+    public void record() {
+        System.out.println("Android: Recording Video");
+    }
+}
+class IPhone implements Camera, Video {
+    public void photo() {
+        System.out.println("iPhone: Taking Photo");
+    }
+    public void record() {
+        System.out.println("iPhone: Recording Video");
+    }
+}
+interface MobileFactory {
+    Camera getCamera();
+    Video getVideo();
+}
+class AndroidFactory implements MobileFactory {
+    public Camera getCamera() {
+        return new Android();
+    }
+    public Video getVideo() {
+        return new Android();
+    }
+}
+class IPhoneFactory implements MobileFactory {
+    public Camera getCamera() {
+        return new IPhone();
+    }
+    public Video getVideo() {
+        return new IPhone();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        MobileFactory a = new AndroidFactory();
+        a.getCamera().photo();
+        a.getVideo().record();
+        MobileFactory i = new IPhoneFactory();
+        i.getCamera().photo();
+        i.getVideo().record();
+    }
+}
+------------------------------------------------------------------------
+//Abstract factory pattern //
+package model;
+interface Car {
+    void create();
+}
+interface Specification {
+    void show();
+}
+class North implements Car, Specification {
+    public void create() {
+        System.out.println("North Car Created");
+    }
+    public void show() {
+        System.out.println("Large Engine, Automatic");
+    }
+}
+class Europe implements Car, Specification {
+    public void create() {
+        System.out.println("Europe Car Created");
+    }
+    public void show() {
+        System.out.println("Small Engine, Manual");
+    }
+}
+interface Factory {
+    Car getCar();
+    Specification getSpec();
+}
+class CarFactory implements Factory {
+    public Car getCar() {
+        return new North();
+    }
+    public Specification getSpec() {
+        return new North();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Factory f = new CarFactory();
+        f.getCar().create();
+        f.getSpec().show();
+    }
+}
+----------------------------------------------------------------------
+//Factory method// 
+package model;
+abstract class Pizza {
+    void prepare() {
+        System.out.println("Preparing Pizza");
+    }
+    void bake() {
+        System.out.println("Baking Pizza");
+    }
+    void cut() {
+        System.out.println("Cutting Pizza");
+    }
+    void box() {
+        System.out.println("Boxing Pizza");
+    }
+}
+class NYPizza extends Pizza {
+    void prepare() {
+        System.out.println("Preparing NY Cheese Pizza");
+    }
+}
+
+class ChicagoPizza extends Pizza {
+    void prepare() {
+        System.out.println("Preparing Chicago Cheese Pizza");
+    }
+}
+abstract class PizzaStore {
+    abstract Pizza createPizza(String type);
+    void orderPizza(String type) {
+        Pizza p = createPizza(type);
+        if (p != null) {
+            p.prepare();
+            p.bake();
+            p.cut();
+            p.box();
+        }
+    }
+}
+class NYStore extends PizzaStore {
+    Pizza createPizza(String type) {
+        if (type.equals("cheese"))
+            return new NYPizza();
+        return null;
+    }
+}
+class ChicagoStore extends PizzaStore {
+    Pizza createPizza(String type) {
+        if (type.equals("cheese"))
+            return new ChicagoPizza();
+        return null;
+    }
+}
+public class Factory {
+    public static void main(String[] args) {
+        PizzaStore ny = new NYStore();
+        ny.orderPizza("cheese");
+        System.out.println("----------");
+        PizzaStore ch = new ChicagoStore();
+        ch.orderPizza("cheese");
+    }
+}
+-----------------------------------------------------------------------------------
+//Prototype pattern// 
+Package model;
+interface Shape {
+    Shape clone();
+    void show();
+}
+class Circle implements Shape {
+    int radius;
+    Circle(int r) {
+        radius = r;
+    }
+    public Shape clone() {
+        return new Circle(radius);
+    }
+    public void show() {
+        System.out.println("Circle Radius: " + radius);
+    }
+}
+class Rectangle implements Shape {
+    int length, width;
+
+    Rectangle(int l, int w) {
+        length = l;
+        width = w;
+    }
+    public Shape clone() {
+        return new Rectangle(length, width);
+    }
+    public void show() {
+        System.out.println("Rectangle: " + length + " x " + width);
+    }
+}
+public class Prototype {
+    public static void main(String[] args) {
+        Shape c = new Circle(10);
+        Shape c1 = c.clone();
+        c.show();
+        c1.show();
+        Shape r = new Rectangle(20, 10);
+        Shape r1 = r.clone();
+        r.show();
+        r1.show();
+    }
+}
+--------------------------------------------------------
+//Adapter pattern //
+package model;
+import java.util.*;
+class EnumerationAdapter implements Iterator<String> {
+    Enumeration<String> e;
+    EnumerationAdapter(Enumeration<String> e) {
+        this.e = e;
+    }
+    public boolean hasNext() {
+        return e.hasMoreElements();
+    }
+
+    public String next() {
+        return e.nextElement();
+    }
+}
+public class Adapter {
+    public static void main(String[] args) {
+        Vector<String> v = new Vector<>();
+        v.add("Java");
+        v.add("Python");
+        v.add("C++");
+        Iterator<String> i = new EnumerationAdapter(v.elements());
+        while (i.hasNext())
+            System.out.println(i.next());
+    }
+}
+---------------------------------------------------------------------------
+//Adapter pattern//
+Package model;
+class HeartModel {
+    void heartRate() {
+        System.out.println("Heart Rate: 72 BPM");
+    }
+}
+interface BeatModel {
+    void beat();
+}
+class HeartAdapter implements BeatModel {
+    HeartModel h;
+    HeartAdapter(HeartModel h) {
+        this.h = h;
+    }
+    public void beat() {
+        System.out.println("Heart is beating");
+        h.heartRate();
+    }
+}
+public class Adapter {
+    public static void main(String[] args) {
+        HeartModel h = new HeartModel();
+        BeatModel b = new HeartAdapter(h);
+        b.beat();
+    }
+}
+------------------------------------------------------------------
+//I/O Decorator//
+Package model;
+import java.io.*;
+class LowerCase extends FilterReader {
+    LowerCase(Reader r) {
+        super(r);
+    }
+    public int read() throws IOException {
+        int ch = super.read();
+        if (ch == -1)
+            return -1;
+        return Character.toLowerCase((char) ch);
+    }
+}
+public class Decorator {
+    public static void main(String[] args) throws IOException {
+        Reader r = new StringReader("HELLO JAVA");
+        Reader lower = new LowerCase(r);
+        int ch;
+        while ((ch = lower.read()) != -1)
+            System.out.print((char) ch);
+        lower.close();
+    }
+}
+-------------------------------------------------------------------------
+//Decorator Pattern//
+package model;
+interface Pizza {
+    int cost();
+}
+class BasicPizza implements Pizza {
+    public int cost() {
+        return 100;
+    }
+}
+class Cheese implements Pizza {
+    Pizza p;
+    Cheese(Pizza p) {
+        this.p = p;
+    }
+    public int cost() {
+        return p.cost() + 20;
+    }
+}
+class Olives implements Pizza {
+    Pizza p;
+    Olives(Pizza p) {
+        this.p = p;
+    }
+    public int cost() {
+        return p.cost() + 15;
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Pizza p = new Olives(new Cheese(new BasicPizza()));
+        System.out.println("Total Cost: Rs. " + p.cost());
+    }
+}
+----------------------------------------------------------------------------
+//Bridge design pattern//
+package model;
+interface Parts {
+    void produce();
+}
+class CarParts implements Parts {
+    public void produce() {
+        System.out.println("Producing Car Parts");
+    }
+}
+class BikeParts implements Parts {
+    public void produce() {
+        System.out.println("Producing Bike Parts");
+    }
+}
+abstract class Vehicle {
+    Parts p;
+    Vehicle(Parts p) {
+        this.p = p;
+    }
+    abstract void build();
+}
+
+class Car extends Vehicle {
+    Car(Parts p) {
+        super(p);
+    }
+    void build() {
+        System.out.println("Car");
+        p.produce();
+    }
+}
+class Bike extends Vehicle {
+    Bike(Parts p) {
+        super(p);
+    }
+    void build() {
+        System.out.println("Bike");
+        p.produce();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        new Car(new CarParts()).build();
+        new Bike(new BikeParts()).build();
+    }
+}
+--------------------------------------------------------------------------
+//Proxy Pattern//
+package model;
+interface Image {
+    void display();
+}
+class RealImage implements Image {
+    RealImage() {
+        System.out.println("Image Loaded");
+    }
+    public void display() {
+        System.out.println("Displaying Image");
+    }
+}
+class ProxyImage implements Image {
+    RealImage img;
+    public void display() {
+        if (img == null)
+            img = new RealImage();
+        img.display();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Image i = new ProxyImage();
+        i.display();
+        i.display();
+    }
+}
+---------------------------------------------------------------------
+//composite pattern//
+package model;
+import java.util.*;
+interface Employee {
+    void show();
+}
+class Worker implements Employee {
+    String name;
+    Worker(String n) {
+        name = n;
+    }
+    public void show() {
+        System.out.println("Worker: " + name);
+    }
+}
+class Manager implements Employee {
+    String name;
+    ArrayList<Employee> list = new ArrayList<>();
+    Manager(String n) {
+        name = n;
+    }
+    void add(Employee e) {
+        list.add(e);
+    }
+    public void show() {
+        System.out.println("Manager: " + name);
+        for (Employee e : list)
+            e.show();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Manager m = new Manager("John");
+
+        m.add(new Worker("Rahul"));
+        m.add(new Worker("Priya"));
+        m.show();
+    }
+}
+------------------------------------------------------------------------
+//Command Pattern//
+package model;
+class Fan {
+    String speed = "OFF";
+    void high() {
+        speed = "HIGH";
+        System.out.println("Fan: HIGH");
+    }
+    void off() {
+        speed = "OFF";
+        System.out.println("Fan: OFF");
+    }
+}
+interface Command {
+    void execute();
+    void undo();
+}
+class FanCommand implements Command {
+    Fan f;
+    String oldSpeed;
+    FanCommand(Fan f) {
+        this.f = f;
+    }
+    public void execute() {
+        oldSpeed = f.speed;
+        f.high();
+    }
+    public void undo() {
+        if (oldSpeed.equals("OFF"))
+            f.off();
+        else
+            f.high();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Fan f = new Fan();
+        Command c = new FanCommand(f);
+        c.execute();
+        c.undo();
+    }
+}
+----------------------------------------------------------------------------
+//Command Pattern//
+package model;
+interface Command {
+    void execute();
+}
+class Light {
+    void on() {
+        System.out.println("Light is ON");
+    }
+}
+class Fan {
+    void on() {
+        System.out.println("Fan is ON");
+    }
+}
+class LightCommand implements Command {
+    public void execute() {
+        new Light().on();
+    }
+}
+class FanCommand implements Command {
+    public void execute() {
+        new Fan().on();
+    }
+}
+class Remote {
+    void press(Command c) {
+        c.execute();
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Remote r = new Remote();
+        r.press(new LightCommand());
+        r.press(new FanCommand());
+    }
+}
+-------------------------------------------------------------------
+//Observer Pattern//
+package model;
+import java.util.*;
+class WeatherStation extends Observable {
+    void setMeasurement(float t, float h, float p) {
+        setChanged();
+        notifyObservers(new float[]{t, h, p});
+    }
+}
+class Display implements Observer {
+    public void update(Observable o, Object data) {
+        float[] w = (float[]) data;
+        System.out.println("Temperature: " + w[0]);
+        System.out.println("Humidity: " + w[1]);
+        System.out.println("Pressure: " + w[2]);
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        WeatherStation w = new WeatherStation();
+        w.addObserver(new Display());
+        w.setMeasurement(30.5f, 65f, 1012f);
+    }
+}
+--------------------------------------------------------------------------
+//Chain of responsibility//
+package model;
+abstract class Approver {
+    Approver next;
+    void setNext(Approver n) {
+        next = n;
+    }
+    abstract void approve(int amount);
+}
+class Manager extends Approver {
+    void approve(int a) {
+        if (a <= 1000)
+            System.out.println("Manager Approved: " + a);
+        else
+            next.approve(a);
+    }
+}
+class Director extends Approver {
+    void approve(int a) {
+        if (a <= 10000)
+            System.out.println("Director Approved: " + a);
+        else
+            System.out.println("Loan Rejected: " + a);
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Approver m = new Manager();
+        m.setNext(new Director());
+        m.approve(1000);
+        m.approve(5000);
+        m.approve(20000);
+    }
+}
+------------------------------------------------------------------------------
+//Memento Pattern//
+Package model;
+class Memento {
+    String state;
+    Memento(String s) {
+        state = s;
+    }
+}
+class Machine {
+    String state = "OFF";
+    void setState(String s) {
+        state = s;
+    }
+    Memento save() {
+        return new Memento(state);
+    }
+    void restore(Memento m) {
+        state = m.state;
+    }
+    void display() {
+        System.out.println("State: " + state);
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Machine m = new Machine();
+        m.display();
+        m.setState("ON");
+        m.display();
+        Memento saved = m.save();
+        m.setState("OFF");
+        m.display();
+        m.restore(saved);
+        m.display();
+    }
+}
+--------------------------------------------------------------------------
+//Iterator Pattern//
+package model;
+import java.util.*;
+class Menu {
+    ArrayList<String> items = new ArrayList<>();
+    void add(String s) {
+        items.add(s);
+    }
+    void display() {
+        Iterator<String> i = items.iterator();
+        while (i.hasNext())
+            System.out.println(i.next());
+    }
+}
+public class Main {
+    public static void main(String[] args) {
+        Menu b = new Menu();
+        b.add("Tea");
+        b.add("Poha");
+        Menu l = new Menu();
+        l.add("Rice");
+        l.add("Dal");
+        Menu d = new Menu();
+        d.add("Roti");
+        d.add("Soup");
+        System.out.println("BREAKFAST");
+        b.display();
+        System.out.println("LUNCH");
+        l.display();
+        System.out.println("DINNER");
+        d.display();
+    }
+}
