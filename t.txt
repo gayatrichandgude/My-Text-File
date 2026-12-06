@@ -1574,6 +1574,24 @@ http://EC2-PUBLIC-IP:30082
 --------------------------------------------------------------------------------
 
 //# MLflow #//
+mkdir ~/mlflow-assignment
+cd ~/mlflow-assignment
+ls
+cd ~/mlflow-assignment
+pwd
+python3 -m venv mlflow-env
+source mlflow-env/bin/activate
+pyhon --version
+pip --version
+pip install ---upgrade pip
+pip install mlflow
+
+2nd terminal 
+cd ~/mlflow-assignment
+source mlflow-env/bin/activate
+
+nano client.py
+python client.py
 
 //MLflow tracking server &Client//
 import mlflow
