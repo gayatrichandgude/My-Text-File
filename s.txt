@@ -894,14 +894,11 @@ public class Main {
 //Command Pattern//
 package model;
 class Fan {
-    String speed = "OFF";
     void high() {
-        speed = "HIGH";
-        System.out.println("Fan: HIGH");
+        System.out.println("Fan is HIGH");
     }
     void off() {
-        speed = "OFF";
-        System.out.println("Fan: OFF");
+        System.out.println("Fan is OFF");
     }
 }
 interface Command {
@@ -910,19 +907,14 @@ interface Command {
 }
 class FanCommand implements Command {
     Fan f;
-    String oldSpeed;
     FanCommand(Fan f) {
         this.f = f;
     }
     public void execute() {
-        oldSpeed = f.speed;
         f.high();
     }
     public void undo() {
-        if (oldSpeed.equals("OFF"))
-            f.off();
-        else
-            f.high();
+        f.off();
     }
 }
 public class Main {
@@ -933,7 +925,7 @@ public class Main {
         c.undo();
     }
 }
-----------------------------------------------------------------------------
+------------------------------------------------------------------
 //Command Pattern//
 package model;
 interface Command {
@@ -971,6 +963,7 @@ public class Main {
         r.press(new FanCommand());
     }
 }
+
 -------------------------------------------------------------------
 //Observer Pattern//
 package model;
