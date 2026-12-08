@@ -893,77 +893,86 @@ public class Main {
 ------------------------------------------------------------------------
 //Command Pattern//
 package model;
-class Fan {
-    void high() {
-        System.out.println("Fan is HIGH");
-    }
-    void off() {
-        System.out.println("Fan is OFF");
-    }
-}
+
 interface Command {
     void execute();
     void undo();
 }
-class FanCommand implements Command {
-    Fan f;
-    FanCommand(Fan f) {
-        this.f = f;
-    }
-    public void execute() {
-        f.high();
-    }
-    public void undo() {
-        f.off();
-    }
-}
-public class Main {
-    public static void main(String[] args) {
-        Fan f = new Fan();
-        Command c = new FanCommand(f);
-        c.execute();
-        c.undo();
-    }
-}
-------------------------------------------------------------------
-//Command Pattern//
-package model;
-interface Command {
-    void execute();
-}
+
 class Light {
     void on() {
-        System.out.println("Light is ON");
+        System.out.println("Light ON");
     }
-}
-class Fan {
-    void on() {
-        System.out.println("Fan is ON");
-    }
-}
-class LightCommand implements Command {
-    public void execute() {
-        new Light().on();
-    }
-}
-class FanCommand implements Command {
-    public void execute() {
-        new Fan().on();
-    }
-}
-class Remote {
-    void press(Command c) {
-        c.execute();
-    }
-}
-public class Main {
-    public static void main(String[] args) {
-        Remote r = new Remote();
-        r.press(new LightCommand());
-        r.press(new FanCommand());
+    void off() {
+        System.out.println("Light OFF");
     }
 }
 
+class Fan {
+    void on() {
+        System.out.println("Fan ON");
+    }
+    void off() {
+        System.out.println("Fan OFF");
+    }
+}
+
+class TurnOnLightCommand implements Command {
+    Light l;
+    TurnOnLightCommand(Light l) { this.l = l; }
+    public void execute() { l.on(); }
+    public void undo() { l.off(); }
+}
+
+class TurnOffLightCommand implements Command {
+    Light l;
+    TurnOffLightCommand(Light l) { this.l = l; }
+    public void execute() { l.off(); }
+    public void undo() { l.on(); }
+}
+
+class StartFanCommand implements Command {
+    Fan f;
+    StartFanCommand(Fan f) { this.f = f; }
+    public void execute() { f.on(); }
+    public void undo() { f.off(); }
+}
+
+class RemoteControl {
+    java.util.Queue<Command> q = new java.util.LinkedList<>();
+    Command last;
+
+    void add(Command c) {
+        q.add(c);
+    }
+
+    void execute() {
+        while (!q.isEmpty()) {
+            last = q.poll();
+            last.execute();
+        }
+    }
+
+    void undo() {
+        if (last != null) last.undo();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Light l = new Light();
+        Fan f = new Fan();
+
+        RemoteControl r = new RemoteControl();
+
+        r.add(new TurnOnLightCommand(l));
+        r.add(new StartFanCommand(f));
+        r.add(new TurnOffLightCommand(l));
+
+        r.execute();
+        r.undo();
+    }
+}
 -------------------------------------------------------------------
 //Observer Pattern//
 package model;
@@ -1026,39 +1035,55 @@ public class Main {
 }
 ------------------------------------------------------------------------------
 //Memento Pattern//
-Package model;
+package model;
+
 class Memento {
-    String state;
-    Memento(String s) {
-        state = s;
+    String text;
+    Memento(String text) {
+        this.text = text;
     }
 }
-class Machine {
-    String state = "OFF";
-    void setState(String s) {
-        state = s;
+
+class TextEditor {
+    String text = "";
+
+    void write(String t) {
+        text = t;
     }
+
     Memento save() {
-        return new Memento(state);
+        return new Memento(text);
     }
-    void restore(Memento m) {
-        state = m.state;
-    }
-    void display() {
-        System.out.println("State: " + state);
+
+    void undo(Memento m) {
+        text = m.text;
     }
 }
+
+class History {
+    Memento m;
+
+    void save(TextEditor e) {
+        m = e.save();
+    }
+
+    void undo(TextEditor e) {
+        e.undo(m);
+    }
+}
+
 public class Main {
     public static void main(String[] args) {
-        Machine m = new Machine();
-        m.display();
-        m.setState("ON");
-        m.display();
-        Memento saved = m.save();
-        m.setState("OFF");
-        m.display();
-        m.restore(saved);
-        m.display();
+        TextEditor e = new TextEditor();
+        History h = new History();
+
+        e.write("Hello");
+        h.save(e);
+
+        e.write("Hello World");
+        h.undo(e);
+
+        System.out.println(e.text);
     }
 }
 --------------------------------------------------------------------------
