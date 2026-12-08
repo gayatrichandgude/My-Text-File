@@ -1,0 +1,42 @@
+Package model;
+interface Shape {
+ Shape clone();
+ void show();
+}
+class Circle implements Shape {
+ int radius;
+ Circle(int r) {
+ radius = r;
+ }
+ public Shape clone() {
+ return new Circle(radius);
+ }
+ public void show() {
+ System.out.println("Circle Radius: " + radius);
+ }
+}
+class Rectangle implements Shape {
+ int length, width;
+ Rectangle(int l, int w) {
+ length = l;
+ width = w;
+ }
+ public Shape clone() {
+ return new Rectangle(length, width);
+ }
+ public void show() {
+ System.out.println("Rectangle: " + length + " x " + width);
+ }
+}
+public class Prototype {
+ public staƟc void main(String[] args) {
+ Shape c = new Circle(10);
+ Shape c1 = c.clone();
+ c.show();
+ c1.show();
+ Shape r = new Rectangle(20, 10);
+ Shape r1 = r.clone();
+ r.show();
+ r1.show();
+ }
+} 

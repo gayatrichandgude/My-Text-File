@@ -1,0 +1,53 @@
+package model;
+interface Camera {
+ void photo();
+}
+interface Video {
+ void record();
+}
+class Android implements Camera, Video {
+ public void photo() {
+ System.out.println("Android: Taking Photo");
+ }
+ public void record() {
+ System.out.println("Android: Recording Video");
+ }
+}
+class IPhone implements Camera, Video {
+ public void photo() {
+ System.out.println("iPhone: Taking Photo");
+ }
+ public void record() {
+ System.out.println("iPhone: Recording Video");
+ }
+}
+interface MobileFactory {
+ Camera getCamera();
+ Video getVideo();
+}
+class AndroidFactory implements MobileFactory {
+ public Camera getCamera() {
+ return new Android();
+ }
+ public Video getVideo() {
+ return new Android();
+ }
+}
+class IPhoneFactory implements MobileFactory {
+ public Camera getCamera() {
+ return new IPhone();
+ }
+ public Video getVideo() {
+ return new IPhone();
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ MobileFactory a = new AndroidFactory();
+ a.getCamera().photo();
+ a.getVideo().record();
+ MobileFactory i = new IPhoneFactory();
+ i.getCamera().photo();
+ i.getVideo().record();
+ }
+} 

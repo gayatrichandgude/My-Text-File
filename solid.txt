@@ -1,0 +1,68 @@
+Package model;
+interface ValidaƟon {
+ void validate();
+}
+interface PriceCalculaƟon {
+ void calculate();
+}
+interface Persistence {
+ void save();
+}
+class OrderValidaƟon implements ValidaƟon {
+ public void validate() {
+ System.out.println("Order Validated");
+ }
+}
+class PriceCalculator implements PriceCalculaƟon {
+ public void calculate() {
+ System.out.println("Price: 1000");
+ }
+}
+class OrderRepository implements Persistence {
+ public void save() {
+ System.out.println("Order Saved");
+ }
+}
+interface OrderType {
+ void process();
+}
+class OnlineOrder implements OrderType {
+ public void process() {
+ System.out.println("Online Order Processed");
+ }
+}
+class StoreOrder implements OrderType {
+ public void process() {
+ System.out.println("Store Order Processed");
+ }
+}
+class OrderProcessor {
+ ValidaƟon v;
+ PriceCalculaƟon p;
+ Persistence r;
+ OrderType o;
+ OrderProcessor(ValidaƟon v, PriceCalculaƟon p,
+ Persistence r, OrderType o) {
+ this.v = v;
+ this.p = p;
+ this.r = r;
+ this.o = o;
+ }
+ void process() {
+ v.validate();
+ p.calculate();
+ o.process();
+ r.save();
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ OrderProcessor op = new OrderProcessor(
+ new OrderValidaƟon(),
+ new PriceCalculator(),
+ new OrderRepository(),
+ new OnlineOrder()
+ );
+ op.process();
+ }
+}

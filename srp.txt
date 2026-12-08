@@ -1,0 +1,26 @@
+model ---- package
+Main.java --- Class
+package model;
+import java.uƟl.*;
+import java.io.*;
+class Student {
+ String name = "Gayatri";
+}
+class Grade {
+ void display() {
+ System.out.println("Grade: A");
+ }
+}
+class Save {
+ void save() {
+ System.out.println("Data Saved");
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ Student s = new Student();
+ System.out.println("Name: " + s.name);
+ new Grade().display();
+ new Save().save();
+ }
+} 

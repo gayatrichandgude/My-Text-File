@@ -1,0 +1,81 @@
+package model;
+
+interface Command {
+    void execute();
+    void undo();
+}
+
+class Light {
+    void on() {
+        System.out.println("Light ON");
+    }
+    void off() {
+        System.out.println("Light OFF");
+    }
+}
+
+class Fan {
+    void on() {
+        System.out.println("Fan ON");
+    }
+    void off() {
+        System.out.println("Fan OFF");
+    }
+}
+
+class TurnOnLightCommand implements Command {
+    Light l;
+    TurnOnLightCommand(Light l) { this.l = l; }
+    public void execute() { l.on(); }
+    public void undo() { l.off(); }
+}
+
+class TurnOffLightCommand implements Command {
+    Light l;
+    TurnOffLightCommand(Light l) { this.l = l; }
+    public void execute() { l.off(); }
+    public void undo() { l.on(); }
+}
+
+class StartFanCommand implements Command {
+    Fan f;
+    StartFanCommand(Fan f) { this.f = f; }
+    public void execute() { f.on(); }
+    public void undo() { f.off(); }
+}
+
+class RemoteControl {
+    java.util.Queue<Command> q = new java.util.LinkedList<>();
+    Command last;
+
+    void add(Command c) {
+        q.add(c);
+    }
+
+    void execute() {
+        while (!q.isEmpty()) {
+            last = q.poll();
+            last.execute();
+        }
+    }
+
+    void undo() {
+        if (last != null) last.undo();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Light l = new Light();
+        Fan f = new Fan();
+
+        RemoteControl r = new RemoteControl();
+
+        r.add(new TurnOnLightCommand(l));
+        r.add(new StartFanCommand(f));
+        r.add(new TurnOffLightCommand(l));
+
+        r.execute();
+        r.undo();
+    }
+}

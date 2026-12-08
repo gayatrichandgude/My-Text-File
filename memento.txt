@@ -1,0 +1,51 @@
+package model;
+
+class Memento {
+    String text;
+    Memento(String text) {
+        this.text = text;
+    }
+}
+
+class TextEditor {
+    String text = "";
+
+    void write(String t) {
+        text = t;
+    }
+
+    Memento save() {
+        return new Memento(text);
+    }
+
+    void undo(Memento m) {
+        text = m.text;
+    }
+}
+
+class History {
+    Memento m;
+
+    void save(TextEditor e) {
+        m = e.save();
+    }
+
+    void undo(TextEditor e) {
+        e.undo(m);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        TextEditor e = new TextEditor();
+        History h = new History();
+
+        e.write("Hello");
+        h.save(e);
+
+        e.write("Hello World");
+        h.undo(e);
+
+        System.out.println(e.text);
+    }
+}

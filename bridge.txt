@@ -1,0 +1,45 @@
+package model;
+interface Parts {
+ void produce();
+}
+class CarParts implements Parts {
+ public void produce() {
+ System.out.println("Producing Car Parts");
+ }
+}
+class BikeParts implements Parts {
+ public void produce() {
+ System.out.println("Producing Bike Parts");
+ }
+}
+abstract class Vehicle {
+ Parts p;
+ Vehicle(Parts p) {
+ this.p = p;
+ }
+ abstract void build();
+}
+class Car extends Vehicle {
+ Car(Parts p) {
+ super(p);
+ }
+ void build() {
+ System.out.println("Car");
+ p.produce();
+ }
+}
+class Bike extends Vehicle {
+ Bike(Parts p) {
+ super(p);
+ }
+ void build() {
+ System.out.println("Bike");
+ p.produce();
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ new Car(new CarParts()).build();
+ new Bike(new BikeParts()).build();
+ }
+} 

@@ -1,0 +1,32 @@
+package model;
+import java.uƟl.*;
+class Menu {
+ ArrayList<String> items = new ArrayList<>();
+ void add(String s) {
+ items.add(s);
+ }
+ void display() {
+ Iterator<String> i = items.iterator();
+ while (i.hasNext())
+ System.out.println(i.next());
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ Menu b = new Menu();
+ b.add("Tea");
+ b.add("Poha");
+ Menu l = new Menu();
+ l.add("Rice");
+ l.add("Dal");
+ Menu d = new Menu();
+ d.add("RoƟ");
+ d.add("Soup");
+ System.out.println("BREAKFAST");
+ b.display();
+ System.out.println("LUNCH");
+ l.display();
+ System.out.println("DINNER");
+ d.display();
+ }
+}

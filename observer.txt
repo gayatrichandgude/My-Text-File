@@ -1,0 +1,23 @@
+package model;
+import java.uƟl.*;
+class WeatherStaƟon extends Observable {
+ void setMeasurement(float t, float h, float p) {
+ setChanged();
+ noƟfyObservers(new float[]{t, h, p});
+ }
+}
+class Display implements Observer {
+ public void update(Observable o, Object data) {
+ float[] w = (float[]) data;
+ System.out.println("Temperature: " + w[0]);
+ System.out.println("Humidity: " + w[1]);
+ System.out.println("Pressure: " + w[2]);
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ WeatherStaƟon w = new WeatherStaƟon();
+ w.addObserver(new Display());
+ w.setMeasurement(30.5f, 65f, 1012f);
+ }
+} 

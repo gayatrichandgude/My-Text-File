@@ -1,0 +1,50 @@
+model --- package
+Model.java -- Class
+package model;
+interface Workable {
+ void work();
+}
+interface Feedable {
+ void eat();
+}
+interface Restable {
+ void sleep();
+}
+interface Payable {
+ void get_paid();
+}
+class HumanWorker implements Workable, Feedable, Restable, Payable {
+ public void work() {
+ System.out.println("Human is working");
+ }
+ public void eat() {
+ System.out.println("Human is eaƟng");
+ }
+ public void sleep() {
+ System.out.println("Human is sleeping");
+ }
+ public void get_paid() {
+ System.out.println("Human receives salary");
+ }
+}
+class RobotWorker implements Workable, Payable {
+ public void work() {
+ System.out.println("Robot is working");
+ }
+ public void get_paid() {
+ System.out.println("Robot receives payment");
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ HumanWorker h = new HumanWorker();
+ h.work();
+ h.eat();
+ h.sleep();
+ h.get_paid();
+ System.out.println("----------------");
+ RobotWorker r = new RobotWorker();
+ r.work();
+ r.get_paid();
+ }
+} 

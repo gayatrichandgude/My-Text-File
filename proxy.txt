@@ -1,0 +1,27 @@
+package model;
+interface Image {
+ void display();
+}
+class RealImage implements Image {
+ RealImage() {
+ System.out.println("Image Loaded");
+ }
+ public void display() {
+ System.out.println("Displaying Image");
+ }
+}
+class ProxyImage implements Image {
+ RealImage img;
+ public void display() {
+ if (img == null)
+ img = new RealImage();
+ img.display();
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ Image i = new ProxyImage();
+ i.display();
+ i.display();
+ }
+} 

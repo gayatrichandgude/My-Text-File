@@ -1,0 +1,60 @@
+package model;
+abstract class Pizza {
+ void prepare() {
+ System.out.println("Preparing Pizza");
+ }
+ void bake() {
+ System.out.println("Baking Pizza");
+ }
+ void cut() {
+ System.out.println("Cuƫng Pizza");
+ }
+ void box() {
+ System.out.println("Boxing Pizza");
+ }
+}
+class NYPizza extends Pizza {
+ void prepare() {
+ System.out.println("Preparing NY Cheese Pizza");
+ }
+}
+class ChicagoPizza extends Pizza {
+ void prepare() {
+ System.out.println("Preparing Chicago Cheese Pizza");
+ }
+}
+abstract class PizzaStore {
+ abstract Pizza createPizza(String type);
+ void orderPizza(String type) {
+ Pizza p = createPizza(type);
+ if (p != null) {
+ p.prepare();
+ p.bake();
+ p.cut();
+ p.box();
+ }
+ }
+}
+class NYStore extends PizzaStore {
+ Pizza createPizza(String type) {
+ if (type.equals("cheese"))
+ return new NYPizza();
+ return null;
+ }
+}
+class ChicagoStore extends PizzaStore {
+ Pizza createPizza(String type) {
+ if (type.equals("cheese"))
+ return new ChicagoPizza();
+ return null;
+ }
+}
+public class Factory {
+ public staƟc void main(String[] args) {
+ PizzaStore ny = new NYStore();
+ ny.orderPizza("cheese");
+ System.out.println("----------");
+ PizzaStore ch = new ChicagoStore();
+ ch.orderPizza("cheese");
+ }
+} 

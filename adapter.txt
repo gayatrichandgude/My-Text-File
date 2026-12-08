@@ -1,0 +1,27 @@
+interface MediaPlayer {
+ void play(String type, String file);
+}
+class AdvancedMediaPlayer {
+ void playMp4(String file) {
+ System.out.println("Playing MP4: " + file);
+ }
+ void playVlc(String file) {
+ System.out.println("Playing VLC: " + file);
+ }
+}
+class MediaAdapter implements MediaPlayer {
+ AdvancedMediaPlayer player = new AdvancedMediaPlayer();
+ public void play(String type, String file) {
+ if (type.equals("mp4"))
+ player.playMp4(file);
+ else if (type.equals("vlc"))
+ player.playVlc(file);
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ MediaPlayer p = new MediaAdapter();
+ p.play("mp4", "song.mp4");
+ p.play("vlc", "video.vlc");
+ }
+} 

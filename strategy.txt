@@ -1,0 +1,30 @@
+Package model;
+interface PaymentStrategy {
+ void pay();
+}
+class CreditCardPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by Credit Card");
+ }
+}
+class PayPalPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by PayPal");
+ }
+}
+class UpiPayment implements PaymentStrategy {
+ public void pay() {
+ System.out.println("Paid by UPI");
+ }
+}
+public class Main {
+ public staƟc void main(String[] args) {
+ PaymentStrategy p;
+ p = new CreditCardPayment();
+ p.pay();
+ p = new PayPalPayment();
+ p.pay();
+ p = new UpiPayment();
+ p.pay();
+ }
+} 
