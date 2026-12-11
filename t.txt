@@ -802,11 +802,14 @@ ansible all -b -m command -a "systemctl is-active chrony"
 ansible redhat -b -m command -a "systemctl is-active chronyd"
 ansible-playbook playbooks/time.yml
 -----------------------------------------------------------------------------
-Kuberbet 3 instance Master,Worker,Storage
+//Kubernet Master node// 3 instance connect
+
+EC2 → Master → Connect → EC2 Instance Connect → Ubuntu Terminal
 
 sudo apt update
 sudo apt install -y curl ca-certificates gpg apt-transport-https
 sudo apt install -y containerd
+
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
 
@@ -836,23 +839,24 @@ EOF
 
 sudo sysctl --system
 
+
 sudo mkdir -p /etc/apt/keyrings
 
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.34/deb/Release.key \
-| sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.34/deb/Release.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 
-echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.34/deb/ /' \
-| sudo tee /etc/apt/sources.list.d/kubernetes.list
+echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.34/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
 sudo apt update
+
 sudo apt install -y kubelet kubeadm kubectl
+
 sudo apt-mark hold kubelet kubeadm kubectl
 
 sudo systemctl enable kubelet
-
+.............................all 3 nodes 
 sudo kubeadm init \
-  --apiserver-advertise-address=MASTER_PRIVATE_IP \
-  --pod-network-cidr=192.168.0.0/16
+--apiserver-advertise-address=MASTER_PRIVATE_IP \
+--pod-network-cidr=192.168.0.0/16
 
 mkdir -p $HOME/.kube
 
@@ -861,20 +865,31 @@ sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
 sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
 kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.30.3/manifests/calico.yaml
-kubectl get nodes
-kubectl get pods -A
-
 kubeadm token create --print-join-command
-kubectl get nodes -o wide
 
 kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.32/deploy/local-path-storage.yaml
-kubectl get pods -n local-path-storage
-kubectl get storageclass
 
+kubectl get pods -n local-path-storage
+
+kubectl get storageclass
+kubectl get nodes
+kubectl get nodes -o wide
+kubectl get pods -A
+-------------------------------------------------------------
+WORKER INSTANCE
+EC2 → Worker → Connect → Ubuntu Terminal
+
+kubeadm token create --print-join-command
+----------------------------------
+STORAGE INSTANCE
+EC2 → Storage → Connect → Ubuntu Terminal
+
+kubeadm token create --print-join-command
+----------------------------------------
+master node
 mkdir -p ~/k8s-assignment/set-a
 cd ~/k8s-assignment/set-a
 nano postgres.yaml
-
 
 apiVersion: v1
 kind: Secret
@@ -940,13 +955,11 @@ spec:
       targetPort: 5432
   type: ClusterIP
 
-
 kubectl apply -f postgres.yaml
 kubectl rollout status deployment/postgres --timeout=180s
 kubectl get pods,pvc,svc
 
 nano adminer.yaml
-
 
 apiVersion: apps/v1
 kind: Deployment
@@ -981,16 +994,16 @@ spec:
       targetPort: 8080
       nodePort: 30080
 
-
 kubectl apply -f adminer.yaml
 kubectl rollout status deployment/adminer
 kubectl get pods,svc
 
 http://EC2-PUBLIC-IP:30080
 
-
 mkdir -p ~/k8s-assignment/set-b
 cd ~/k8s-assignment/set-b
+nano main.go
+
 package main
 
 import (
@@ -1013,7 +1026,6 @@ func main() {
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 
-
 nano Dockerfile
 
 FROM golang:1.24-alpine AS build
@@ -1027,13 +1039,16 @@ COPY --from=build /app/server .
 EXPOSE 8080
 CMD ["./server"]
 
+docker login
+docker build -t YOUR_DOCKERHUB_USERNAME/student-api:1.0 .
+docker push YOUR_DOCKERHUB_USERNAME/student-api:1.0
 
 docker login
 docker build -t YOUR_DOCKERHUB_USERNAME/student-api:1.0 .
 docker push YOUR_DOCKERHUB_USERNAME/student-api:1.0
 
-nano api.yaml
 
+nano api.yaml
 
 apiVersion: apps/v1
 kind: Deployment
@@ -1071,14 +1086,12 @@ spec:
       targetPort: 8080
       nodePort: 30081
 
-
 kubectl apply -f api.yaml
 kubectl rollout status deployment/go-api
 kubectl get pods,svc
 
 kubectl port-forward svc/go-api 8080:8080
-curl http://localhost:8080/api
-
+curl http://localhost:8080/api-2nd terminal
 
 mkdir -p ~/k8s-assignment/set-c/frontend
 cd ~/k8s-assignment/set-c/frontend
@@ -1136,7 +1149,6 @@ nano index.html
 </body>
 </html>
 
-
 nano nginx.conf
 server {
     listen 80;
@@ -1152,7 +1164,6 @@ server {
 
 
 nano Dockerfile
-
 FROM nginx:alpine
 
 COPY index.html /usr/share/nginx/html/index.html
@@ -1160,12 +1171,11 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
-
 docker login
 docker build -t YOUR_DOCKERHUB_USERNAME/student-frontend:1.0 .
 docker push YOUR_DOCKERHUB_USERNAME/student-frontend:1.0
-nano frontend.yaml
 
+nano frontend.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -1199,12 +1209,12 @@ spec:
       targetPort: 80
       nodePort: 30082
 
-
 kubectl apply -f frontend.yaml
 kubectl rollout status deployment/frontend
 kubectl get pods,svc
 
 http://EC2-PUBLIC-IP:30082
+
 --------------------------------------------------------------------------------
 
 //# MLflow #//
