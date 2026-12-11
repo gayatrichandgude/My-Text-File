@@ -1,16 +1,16 @@
 ASS1 SETA Q2 
-
+maven,java install
 Add build step-> Invoke top-level Maven targets. select maven version
 goals-> clean install
-Add post-build action-> Archive the artifacts.
+Add post-build action-> Archive the artifacts-> target/*.war
 -----------------------------------------------------------------------------
 ASS1 SETA Q2 Build the project using Maven to generate a .war file.
 freestyle project
 git
-*/main
+branch->*/main
 build step-> invoke the top level Maven targets
 goals->clean package
-build step->excecute windows batch command
+build step->excecute shell
 
 #!/bin/bash
 set -e
@@ -35,39 +35,14 @@ SMTP server-> smtp.gmail.com SMTP PORT-> 465
 project configure post build action->editable email notification
 Project Recipient List->user email 
 ------------------------------------------------------------------
-Q5 DOCKER
-manage jenkins->credentials->system->global credentials->add credentials
-username with password
-create project->environment->Use secret text(s) or file(s)
-bindings->add bidings->DOCKERHUB_USER,DOCKERHUB_TOKEN,dockerhub-credentials
-build step->execute windows batch command
 
-
-#!/bin/bash
-set -e
-IMAGE_NAME="chandgudegayatri/my-node-app"
-BUILD_TAG="$BUILD_NUMBER"
-echo "Building Docker image..."
-docker build -t "$IMAGE_NAME:latest" -t "$IMAGE_NAME:$BUILD_TAG" .
-echo "Removing old container if it exists..."
-docker rm -f my-node-app-container 2>/dev/null || true
-echo "Running Docker container..."
-docker run -d --name my-node-app-container "$IMAGE_NAME:latest"
-echo "Logging in to Docker Hub..."
-echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
-echo "Pushing latest tag..."
-docker push "$IMAGE_NAME:latest"
-echo "Pushing build number tag..."
-docker push "$IMAGE_NAME:$BUILD_TAG"
-echo "All Docker tasks completed successfully."
-docker logout
-
----------------------------------------------------------------------------
 SET B Q1
 jacoco:report.
+- Git Plugin, Maven Integration Plugin,JaCoCo Plugin,Coverage Plugin. install
 
-create project->git atom branch->build step->
-invoke top level maven targets->maven version 3.9.16,goals->clean package jacoco:report
+create project->git */atom branch
+This project is parameterized.->String Parameter.RELEASE_VERSION,1.0.0
+build step->invoke top level maven targets->maven version 3.9.16,goals->  clean package jacoco:report
 execute shell->
 
 #!/bin/bash
@@ -98,8 +73,8 @@ echo "WAR file created successfully"
 
 
 
-archive artifacts->target/site/jacoco/jacoco.xml
-record jacoco coverage report->**/target/*.exec,**/*.class,**/*Test*.class
+post build action->archive artifacts-> target/site/jacoco/jacoco.xml
+add post build action -> record jacoco coverage report->**/target/*.exec,**/*.class,**/*Test*.class
 **/target/classes
 **/src/main/java,**/*.java
 Change build status thresholds->instruction,complexity,line blank,line 70
@@ -153,9 +128,9 @@ ls -lh "$DEPLOY_DIR"
 echo "Deployment job completed successfully."
 
 -------------------------------------------------------------------------------------------
-ASS2 SET B Q1 
+ASS2 SET A Q1 
 
-pipeline job create->check maven,java
+pipeline job create->check maven,java,label->tools
 
 pipeline {
     agent {
@@ -163,8 +138,8 @@ pipeline {
     }
 
     tools {
-        maven '3.9.16'
-        jdk 'openjdk 21.0.8'
+        maven '3.9.10'
+        jdk 'openjdk 21.0.7'
     }
 
     stages {
@@ -304,93 +279,10 @@ Jenkins
 
 
 
-Email notification->plugin->Email Extension Plugin install->system->
-Extended E-mail Notification / SMTP configuration
+Email notification->plugin->Email Extension Plugin install
+manage jenkins->system->Extended E-mail Notification / SMTP configuration->smtp.gmail.com,465
 --------------------------------------------------------------------------------------
 
-
-ASS2 SET AQ4->
-
-
-pipeline {
-    agent {
-        label 'aws-ec2'
-    }
-
-    tools {
-        maven 'maven 3.9.10'
-        jdk 'openjdk 21.0.7'
-    }
-
-    stages {
-
-        stage('Fetch Source Code') {
-            steps {
-                echo 'Fetching code from GitHub...'
-
-                git branch: 'main',
-                    url: 'https://github.com/hkhcoder/vprofile-project.git'
-            }
-        }
-
-        stage('Run Unit Tests') {
-            steps {
-                echo 'Running Maven unit tests...'
-
-                sh 'mvn test'
-            }
-        }
-
-        stage('Build Project') {
-            steps {
-                echo 'Building the Maven project...'
-
-                sh 'mvn package -DskipTests'
-            }
-        }
-
-        stage('Copy WAR to Versions') {
-            steps {
-                echo 'Creating versions directory...'
-
-                sh 'mkdir -p versions'
-
-                echo 'Copying WAR file...'
-
-                sh '''
-                    if [ ! -f target/vprofile-v2.war ]; then
-                        echo "ERROR: WAR file not found!"
-                        exit 1
-                    fi
-
-                    cp target/vprofile-v2.war \
-                       "versions/vprofile-v2-${BUILD_NUMBER}.war"
-                '''
-
-                echo 'WAR file copied successfully.'
-            }
-        }
-    }
-
-    post {
-        success {
-            echo 'Build and unit tests completed successfully.'
-        }
-
-        failure {
-            echo 'Build or unit tests failed. Check the console output.'
-        }
-
-        always {
-            echo 'Pipeline execution completed.'
-        }
-    }
-}
-
-
-AWS EC2 agent label configure->manage jenkins->node agent ->label ec2
-Tools configure->Maven	maven 3.9.10,JDK openjdk 21.0.7
---------------------------------------------------------------------------
 ASS2 SETB Q1 
 Slack Notification
 
@@ -456,79 +348,11 @@ pipeline {
 
 
 plugin->Slack Notification plugin install
+manage jenkins->credential->secret text->slack 
 manage jenkins->system->slack->Workspace, Slack credential/token,channel configuration
 Credential ID निवडून Test Connection
 -----------------------------------------------------------------------------
-ASS2 SETB Q2
-automatic build push docker image 
 
-pipeline {
-    agent { label 'builtinubuntu' }
-
-    environment {
-        DOCKER_IMAGE = 'chandgudegayatri/my-node-app'
-    }
-
-    stages {
-
-        stage('Fetch Code') {
-            steps {
-                echo 'Fetching source code...'
-
-                git branch: 'main',
-                    url: 'https://github.com/tejasskamble/spnodeserver.git'
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                echo 'Building Docker image...'
-
-                sh '''
-                    docker build -t $DOCKER_IMAGE:latest .
-                    docker tag $DOCKER_IMAGE:latest $DOCKER_IMAGE:$BUILD_NUMBER
-                '''
-            }
-        }
-
-        stage('Push Docker Image') {
-            steps {
-                echo 'Logging in to Docker Hub and pushing images...'
-
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'dockerjenkins',
-                        usernameVariable: 'DOCKER_USERNAME',
-                        passwordVariable: 'DOCKER_PASSWORD'
-                    )
-                ]) {
-                    sh '''
-                        set +x
-                        echo "$DOCKER_PASSWORD" | docker login \
-                            -u "$DOCKER_USERNAME" --password-stdin
-
-                        docker push $DOCKER_IMAGE:latest
-                        docker push $DOCKER_IMAGE:$BUILD_NUMBER
-
-                        docker logout
-                    '''
-                }
-            }
-        }
-    }
-
-    post {
-        success {
-            echo 'Docker image built and pushed successfully!'
-        }
-
-        failure {
-            echo 'Docker build or push failed!'
-        }
-    }
-}
-
----------------------------------------------------------------------------------------------
 ASS2 SETB Q3 SONAR QUBE
 
 pipeline {
@@ -595,6 +419,10 @@ pipeline {
     }
 }
 
+
+Jenkins → Manage Jenkins → Tools->SonarQube Scanner installations->name sonarscaner720
+Manage Jenkins → System->SonarQube servers->name sonarserver url http://localhost:9000
+manage jenkins->plugins->- Pipeline,SonarQube Scanner,Sonar Quality Gates,JUnit,Checkstyle ->install
 ------------------------------------------------------------------------------------------------------------------
 # Ansible #
 
@@ -974,200 +802,6 @@ ansible all -b -m command -a "systemctl is-active chrony"
 ansible redhat -b -m command -a "systemctl is-active chronyd"
 ansible-playbook playbooks/time.yml
 -----------------------------------------------------------------------------
-ASS4 
-
-nano playbooks/create_user.yml
----
-- name: Create users using variables
-  hosts: all
-  become: true
-
-  vars:
-    username: studentuser
-    comment: "Created using Ansible variables"
-
-  tasks:
-    - name: Create user with comment
-      ansible.builtin.user:
-        name: "{{ username }}"
-        comment: "{{ comment }}"
-        create_home: true
-        state: present
-
-    - name: Display created username
-      ansible.builtin.debug:
-        msg: "Created user: {{ username }}"
-
-    - name: Display user comment
-      ansible.builtin.debug:
-        msg: "User comment: {{ comment }}"
-
-ansible-playbook playbooks/create_user.yml --syntax-check
-ansible-playbook playbooks/create_user.yml
-ansible all -b -m command -a "id studentuser"
-------------------------------------------------
-set b
-
-nano templates/index.html.j2
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Ansible NGINX Server</title>
-</head>
-<body>
-    <h1>Welcome to NGINX Server</h1>
-
-    <h2>Server Details</h2>
-
-    <p>Hostname: {{ ansible_hostname }}</p>
-
-    <p>IP Address: {{ ansible_default_ipv4.address }}</p>
-</body>
-</html>
-
-
-nano templates/nginx.conf.j2
-server {
-    listen 80;
-    listen [::]:80;
-
-    server_name _;
-
-    root /var/www/html;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ =404;
-    }
-}
-
-
-nano deploy_nginx.yml
----
-- name: Configure NGINX using Jinja2 templates
-  hosts: debian_nodes
-  become: true
-  gather_facts: true
-
-  tasks:
-    - name: Install NGINX
-      ansible.builtin.apt:
-        name: nginx
-        state: present
-        update_cache: true
-
-    - name: Copy rendered NGINX configuration
-      ansible.builtin.template:
-        src: templates/nginx.conf.j2
-        dest: /etc/nginx/sites-available/default
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Restart NGINX
-
-    - name: Create website document root
-      ansible.builtin.file:
-        path: /var/www/html
-        state: directory
-        mode: "0755"
-
-    - name: Deploy rendered index page
-      ansible.builtin.template:
-        src: templates/index.html.j2
-        dest: /var/www/html/index.html
-        owner: www-data
-        group: www-data
-        mode: "0644"
-
-    - name: Ensure NGINX is enabled and running
-      ansible.builtin.service:
-        name: nginx
-        state: started
-        enabled: true
-
-  handlers:
-    - name: Restart NGINX
-      ansible.builtin.service:
-        name: nginx
-        state: restarted
-
-ansible-playbook deploy_nginx.yml --syntax-check
-ansible-playbook deploy_nginx.yml
-ansible debian_nodes -b -m command -a "systemctl is-active nginx"
-ansible debian_nodes -m setup -a "filter=ansible_default_ipv4"
-http://MANAGED_NODE_1_IP
-http://MANAGED_NODE_2_IP
------------------------------------------------------------------
-set c
-
-cd ~/SetC_Ansible
-ansible-galaxy role init apache
-ls -R apache
-mkdir -p apache/templates
-nano apache/templates/index.html.j2
-
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Ansible Apache Server</title>
-</head>
-<body>
-    <h1>Welcome to Apache Web Server</h1>
-    <p>Hostname: {{ ansible_hostname }}</p>
-    <p>IPv4 Address: {{ ansible_default_ipv4.address }}</p>
-</body>
-</html>
-
-
-nano apache/tasks/main.yml
----
-- name: Install Apache on Debian family
-  ansible.builtin.apt:
-    name: apache2
-    state: present
-    update_cache: true
-
-- name: Deploy HTML page
-  ansible.builtin.template:
-    src: index.html.j2
-    dest: /var/www/html/index.html
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart Apache
-
-- name: Ensure Apache is enabled and running
-  ansible.builtin.service:
-    name: apache2
-    state: started
-    enabled: true
-
-
-nano apache/handlers/main.yml
----
-- name: Restart Apache
-  ansible.builtin.service:
-    name: apache2
-    state: restarted
-
-cd ~/SetC_Ansible
-nano site.yml
----
-- name: Configure Apache on Debian servers
-  hosts: debian_nodes
-  become: true
-  gather_facts: true
-
-  roles:
-    - apache
-
-ansible-playbook site.yml --syntax-check
-ansible-playbook site.yml
-ansible debian_nodes -b -m command -a "systemctl is-active apache2"
-ansible debian_nodes -m setup -a "filter=ansible_default_ipv4"
-http://DEBIAN_SERVER_IP
------------------------------------------------------------------------------
-
 Kuberbet 3 instance Master,Worker,Storage
 
 sudo apt update
@@ -1574,6 +1208,8 @@ http://EC2-PUBLIC-IP:30082
 --------------------------------------------------------------------------------
 
 //# MLflow #//
+
+1st terminal
 mkdir ~/mlflow-assignment
 cd ~/mlflow-assignment
 ls
